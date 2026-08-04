@@ -1,0 +1,1644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Workstream Planner</title>
+<script>(function(){try{if(localStorage.getItem("ewPlanner.theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}})();</script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+:root{
+  --bg:#0f1115; --pan:#171b22; --pan2:#1d232c; --pan3:#232b35;
+  --ln:#2a3340; --ln2:#3a4553;
+  --t1:#e6e9ef; --t2:#9aa3b2; --t3:#5b6472;
+  --att:#ff9f1c; --bad:#f2545b; --ok:#22c98f;
+  --topbg:rgba(15,17,21,.94); --shadowA:rgba(0,0,0,.4); --shadowB:rgba(0,0,0,.45); --shadowC:rgba(0,0,0,.5);
+  --gut:322px; --mw:96px; --topH:0px;
+}
+:root[data-theme="light"]{
+  --bg:#f3f4f7; --pan:#ffffff; --pan2:#edeff3; --pan3:#e2e6ec;
+  --ln:#d9dde3; --ln2:#c4cad2;
+  --t1:#1b1e24; --t2:#565f6d; --t3:#7d8592;
+  --topbg:rgba(255,255,255,.88); --shadowA:rgba(20,22,30,.14); --shadowB:rgba(20,22,30,.16); --shadowC:rgba(20,22,30,.2);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--t1);font-family:"Figtree",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font-family:inherit;font-size:inherit}
+button{cursor:pointer}
+
+/* ---------- chrome ---------- */
+.top{position:sticky;top:0;z-index:60;background:var(--topbg);backdrop-filter:blur(8px);border-bottom:1px solid var(--ln)}
+.topin{display:flex;align-items:center;gap:8px;padding:9px 16px;flex-wrap:wrap}
+.tabs{display:flex;gap:2px}
+.tabs button{background:none;border:0;color:var(--t2);padding:7px 14px;border-radius:7px;font-weight:600;font-size:13.5px}
+.tabs button:hover{color:var(--t1);background:var(--pan)}
+.tabs button.on{color:var(--t1);background:var(--pan2)}
+.spacer{flex:1}
+.tbtn{background:var(--pan2);border:1px solid var(--ln);color:var(--t2);padding:6px 11px;border-radius:7px;font-size:12.5px;font-weight:550}
+.tbtn:hover{border-color:var(--ln2);color:var(--t1)}
+.tbtn:disabled{opacity:.35;cursor:default}
+.tbtn.warn{border-color:rgba(255,159,28,.45);color:var(--att)}
+.tbtn.danger{border-color:rgba(242,84,91,.45);color:var(--bad)}
+.pill{font-size:11.5px;color:var(--t3);padding:0 4px;white-space:nowrap}
+.pbadge{background:rgba(242,84,91,.16);color:var(--bad);border:1px solid rgba(242,84,91,.35);padding:5px 10px;border-radius:20px;font-size:12px;font-weight:650}
+.pbadge.clean{background:rgba(34,201,143,.12);color:var(--ok);border-color:rgba(34,201,143,.3)}
+.banner{padding:8px 16px;font-size:12.5px;border-bottom:1px solid var(--ln);display:flex;gap:10px;align-items:center}
+.banner.att{background:rgba(255,159,28,.1);color:var(--att)}
+.banner.bad{background:rgba(242,84,91,.1);color:var(--bad)}
+.banner button{background:none;border:1px solid currentColor;color:inherit;border-radius:6px;padding:3px 9px;font-size:11.5px;opacity:.8}
+
+.page{padding:16px}
+.view{display:none}
+.view.on{display:block}
+
+/* ---------- board ---------- */
+.scroller{overflow-x:auto;overflow-y:clip;padding-bottom:6px}
+.board{min-width:max-content}
+.brow{display:grid;grid-template-columns:var(--gut) max-content}
+.gut{position:sticky;left:0;z-index:20;background:var(--bg);padding:0 14px 0 0}
+.cells{display:grid;position:relative}
+.cell{border-left:1px solid var(--ln);min-width:var(--mw)}
+.cell:last-child{border-right:1px solid var(--ln)}
+.cell.q{border-left-color:var(--ln2)}
+
+.mheadWrap{position:sticky;top:var(--topH);z-index:40;background:var(--bg);overflow:hidden}
+.mhead{background:var(--bg)}
+.mhead .gut{background:var(--bg);display:flex;align-items:flex-end;padding-bottom:7px}
+.mhead .lbl{font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--t3);font-weight:650}
+.mhead .cells{height:30px;align-items:flex-end;background:var(--bg)}
+.mhead .cell{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--t3);padding:0 0 7px 8px;font-weight:650;display:flex;align-items:flex-end;background:var(--bg)}
+
+/* category */
+.cat{margin-bottom:2px}
+.cathd{border-top:1px solid var(--ln2)}
+.cathd .gut{padding:11px 14px 9px 0;display:flex;align-items:center;gap:9px}
+.crail{width:3px;align-self:stretch;border-radius:2px;flex:0 0 3px}
+.cname{font-size:14.5px;font-weight:680;letter-spacing:-.01em}
+.cmeta{font-size:11.5px;color:var(--t3);margin-top:1px}
+.cathd .cells{height:44px;align-items:end}
+.loadcell{border-left:1px solid var(--ln);position:relative;display:flex;flex-direction:column;justify-content:flex-end;padding:0 8px 6px;min-width:var(--mw)}
+.loadcell:last-child{border-right:1px solid var(--ln)}
+.loadcell.q{border-left-color:var(--ln2)}
+.lbar{height:16px;border-radius:3px 3px 0 0;background:var(--cc,#666);opacity:.5;min-height:2px}
+.lbar.over{background:var(--bad);opacity:.95}
+.lnum{font-size:10.5px;color:var(--t3);font-variant-numeric:tabular-nums;margin-bottom:2px}
+.lnum.over{color:var(--bad);font-weight:700}
+.poolline{position:absolute;left:0;right:0;border-top:1px dashed var(--ln2);opacity:.9}
+
+/* team divider */
+.teamrow .gut{padding:7px 14px 3px 0;display:flex;align-items:center;gap:8px}
+.teamrow .tn{font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--t3);font-weight:650}
+.teamrow .cells{height:22px}
+.teamrow .cell{border-left-color:var(--ln)}
+
+/* workstream */
+.wsrow .gut{padding:6px 14px 6px 0;display:flex;gap:9px;align-items:flex-start}
+.wsrow .gut .stripe{width:3px;border-radius:2px;align-self:stretch;flex:0 0 3px;opacity:.55}
+.wsn{font-size:13.5px;font-weight:600;line-height:1.3;color:var(--t1)}
+.chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;align-items:center}
+.chip{font-size:10.5px;padding:1px 6px;border-radius:5px;background:var(--pan2);color:var(--t2);border:1px solid var(--ln);white-space:nowrap;font-variant-numeric:tabular-nums}
+.chip.tag{background:transparent;letter-spacing:.06em;text-transform:uppercase;font-size:9.5px;font-weight:700;padding:1px 5px}
+.chip.pm{background:var(--pan3)}
+.chip.warn{border-color:rgba(255,159,28,.5);color:var(--att)}
+.wsrow .cells{min-height:36px;align-items:center}
+.track{position:relative;height:36px}
+.bar{position:absolute;top:7px;height:22px;border-radius:6px;background:var(--pan3);border:1px solid var(--ln2);cursor:pointer;transition:filter .12s,border-color .12s}
+.bar:hover{filter:brightness(1.35);border-color:var(--t3)}
+.bar.sel{border-color:var(--t1);box-shadow:0 0 0 1px var(--t1) inset}
+.bar .cap{position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:6px 0 0 6px;background:var(--cc,#888)}
+.bar .grabL,.bar .grabR{position:absolute;top:0;bottom:0;width:9px;cursor:ew-resize}
+.bar .grabL{left:0} .bar .grabR{right:0}
+.bar.drag{opacity:.75;filter:brightness(1.5)}
+/* milestone: diamond on the bar, tooltip only on hover/focus */
+.msdot{position:absolute;top:0;width:0;height:36px}
+.dia{position:absolute;top:12px;left:0;width:11px;height:11px;transform:translateX(-50%) rotate(45deg);border:1.5px solid var(--t1);background:var(--bg);z-index:5;border-radius:1px;cursor:default}
+.dia.done{background:var(--t1)}
+.dia.risk{background:var(--bad);border-color:var(--bad)}
+.mstip{position:absolute;top:26px;left:0;transform:translateX(-50%);background:var(--pan3);border:1px solid var(--ln2);color:var(--t1);
+  padding:5px 9px;border-radius:7px;font-size:11px;line-height:1.35;white-space:normal;max-width:190px;text-align:center;
+  opacity:0;pointer-events:none;transition:opacity .1s;z-index:50;box-shadow:0 8px 22px var(--shadowA)}
+.mstip.risk{border-color:rgba(242,84,91,.55);color:#ffb3b8}
+.mstip.done{color:var(--t3)}
+.msdot:hover .mstip,.msdot:focus-within .mstip{opacity:1}
+
+/* empty lane */
+.emptyrow .cells{min-height:44px;align-items:center}
+.emptytrack{position:relative;height:44px;display:flex;align-items:center;justify-content:center}
+.emptytrack .dash{position:absolute;left:6px;right:6px;top:14px;height:16px;border:1px dashed var(--ln2);border-radius:6px;opacity:.5}
+.emptytrack span{position:relative;font-size:10.5px;color:var(--t3);letter-spacing:.06em;text-transform:uppercase}
+
+/* rollup */
+.rollup{margin-top:18px;border-top:1px solid var(--ln2);padding-top:2px}
+.rollup .gut{padding:9px 14px 9px 0}
+.rlbl{font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--t3);font-weight:650}
+.rsub{font-size:11px;color:var(--t3);margin-top:2px}
+.rollup .cells{min-height:38px;align-items:center}
+.rcell{border-left:1px solid var(--ln);min-width:var(--mw);padding:5px 8px}
+.rcell:last-child{border-right:1px solid var(--ln)}
+.rcell.q{border-left-color:var(--ln2)}
+.rnum{font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--t1);font-weight:600}
+.rnum .of{color:var(--t3);font-weight:450;font-size:11px}
+.rnum.over{color:var(--bad)}
+.rtrack{height:5px;border-radius:3px;background:var(--pan2);margin-top:4px;overflow:hidden}
+.rtrack span{display:block;height:100%;background:var(--t3);border-radius:3px}
+.rtrack span.over{background:var(--bad)}
+
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:11px;color:var(--t3);padding:14px 0 0}
+.legend i{display:inline-block;vertical-align:-1px;margin-right:5px}
+.lgd{width:9px;height:9px;transform:rotate(45deg);border:1.5px solid var(--t2)}
+.lgd.f{background:var(--t2)} .lgd.r{background:var(--bad);border-color:var(--bad)}
+.lgsw{width:10px;height:10px;border-radius:2px}
+
+/* ---------- inspector ---------- */
+.insp{position:fixed;top:0;right:0;bottom:0;width:430px;max-width:94vw;background:var(--pan);border-left:1px solid var(--ln2);z-index:80;transform:translateX(102%);transition:transform .18s ease;display:flex;flex-direction:column;box-shadow:-14px 0 40px var(--shadowB)}
+.insp.on{transform:none}
+.insphd{padding:13px 15px;border-bottom:1px solid var(--ln);display:flex;align-items:center;gap:10px}
+.insphd .t{font-weight:680;font-size:15px;flex:1}
+.inspbd{overflow-y:auto;padding:14px 15px 40px;flex:1}
+.x{background:none;border:0;color:var(--t3);font-size:19px;line-height:1;padding:0 3px}
+.x:hover{color:var(--t1)}
+
+.fld{margin-bottom:13px}
+.fld>label{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--t3);font-weight:650;margin-bottom:5px}
+.fld input[type=text],.fld input[type=number],.fld select,.fld textarea{
+  width:100%;background:var(--pan2);border:1px solid var(--ln);color:var(--t1);border-radius:7px;padding:7px 9px}
+.fld textarea{min-height:88px;resize:vertical;font-size:12.5px;line-height:1.5}
+.fld input:focus,.fld select:focus,.fld textarea:focus{outline:none;border-color:var(--t3)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px}
+.hint{font-size:11px;color:var(--t3);margin-top:4px}
+.hint.bad{color:var(--bad)}
+.picks{display:flex;flex-wrap:wrap;gap:5px}
+.pick{font-size:11.5px;padding:3px 9px;border-radius:20px;border:1px solid var(--ln);background:var(--pan2);color:var(--t2)}
+.pick.on{border-color:var(--t2);color:var(--t1);background:var(--pan3)}
+.calc{font-size:11.5px;color:var(--t2);background:var(--pan2);border:1px solid var(--ln);border-radius:7px;padding:6px 9px;margin-top:6px;font-variant-numeric:tabular-nums}
+.mini{display:grid;gap:2px;margin-top:6px}
+.minirow{display:flex;gap:2px}
+.minic{flex:1;min-width:0;text-align:center;font-size:9.5px;padding:3px 0;border-radius:3px;background:var(--pan2);color:var(--t3);font-variant-numeric:tabular-nums}
+.minic.on{background:var(--pan3);color:var(--t1)}
+.minic.over{background:var(--bad);color:#fff;font-weight:700}
+.sec{margin:20px 0 11px;font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--t3);font-weight:700;border-top:1px solid var(--ln);padding-top:14px;display:flex;align-items:center;gap:8px}
+.sec .spacer{flex:1}
+
+/* ---------- admin ---------- */
+.acols{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+@media(max-width:1080px){.acols{grid-template-columns:1fr}}
+.card{background:var(--pan);border:1px solid var(--ln);border-radius:11px;padding:14px 15px;margin-bottom:16px}
+.card>h3{margin:0 0 4px;font-size:14px;font-weight:680}
+.card>.cs{font-size:11.5px;color:var(--t3);margin-bottom:11px}
+.lst{display:flex;flex-direction:column;gap:6px}
+.item{background:var(--pan2);border:1px solid var(--ln);border-radius:8px;padding:8px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.item .grow{flex:1;min-width:110px}
+.item input[type=text],.item input[type=number],.item select{background:var(--pan3);border:1px solid var(--ln);color:var(--t1);border-radius:6px;padding:5px 8px;width:100%}
+.item input[type=number]{width:74px}
+.ib{background:none;border:1px solid var(--ln);color:var(--t3);border-radius:6px;padding:3px 8px;font-size:11.5px}
+.addwsrow{margin-top:4px}
+.addwsrow .gut{display:flex;align-items:center;padding-top:2px}
+.addwsrow .ib:hover{border-color:var(--ln2);color:var(--t1)}
+.ib:hover{color:var(--t1);border-color:var(--ln2)}
+.ib.del:hover{color:var(--bad);border-color:rgba(242,84,91,.5)}
+.sw{display:flex;gap:4px;flex-wrap:wrap}
+.sw button{width:18px;height:18px;border-radius:4px;border:2px solid transparent}
+.sw button.on{border-color:var(--t1)}
+.flat{width:100%}
+.flatrow{display:grid;grid-template-columns:1fr auto auto auto;gap:9px;align-items:center;padding:7px 9px;border-bottom:1px solid var(--ln);cursor:pointer}
+.flatrow:hover{background:var(--pan2)}
+.flatrow .n{font-size:13px;font-weight:550}
+.flatrow .c{font-size:11px;color:var(--t3)}
+.flatrow .m{font-size:11.5px;color:var(--t2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.srch{width:100%;background:var(--pan2);border:1px solid var(--ln);color:var(--t1);border-radius:7px;padding:7px 10px;margin-bottom:9px}
+.prob{display:flex;gap:9px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--ln);font-size:12.5px;cursor:pointer}
+.prob:hover{color:#fff}
+.prob .sev{font-size:9.5px;font-weight:750;text-transform:uppercase;letter-spacing:.06em;padding:2px 6px;border-radius:4px;white-space:nowrap;margin-top:1px}
+.prob .sev.e{background:rgba(242,84,91,.18);color:var(--bad)}
+.prob .sev.w{background:rgba(255,159,28,.16);color:var(--att)}
+.empty{font-size:12px;color:var(--t3);padding:8px 0}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--pan3);border:1px solid var(--ln2);border-radius:9px;padding:10px 15px;font-size:13px;z-index:200;display:flex;gap:12px;align-items:center;box-shadow:0 10px 34px var(--shadowC);opacity:0;pointer-events:none;transition:opacity .15s}
+.toast.on{opacity:1;pointer-events:auto}
+.toast button{background:none;border:1px solid var(--ln2);color:var(--t1);border-radius:6px;padding:3px 10px;font-size:12px}
+.rec{max-width:820px;margin:40px auto;padding:0 20px}
+.rec textarea{width:100%;min-height:280px;background:var(--pan);border:1px solid var(--ln);color:var(--t1);border-radius:9px;padding:11px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px}
+@media print{
+  html,body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .top,.insp,.toast{display:none!important}
+  .scroller{overflow:visible}
+}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="topin">
+    <div class="tabs" id="tabs"></div>
+    <div class="spacer"></div>
+    <span class="pill" id="savestat"></span>
+    <button class="tbtn" id="bTheme" title="Toggle light/dark mode">Light mode</button>
+    <button class="tbtn" id="bUndo" title="Cmd/Ctrl+Z">Undo</button>
+    <button class="tbtn" id="bRedo" title="Cmd/Ctrl+Shift+Z">Redo</button>
+    <button class="pbadge clean" id="bProb">No issues</button>
+  </div>
+  <div id="banners"></div>
+</div>
+
+<div class="page">
+  <div id="views"></div>
+</div>
+
+<div class="insp" id="insp">
+  <div class="insphd"><span class="t" id="inspT">Workstream</span><button class="x" id="inspX">&times;</button></div>
+  <div class="inspbd" id="inspB"></div>
+</div>
+
+<div class="toast" id="toast"><span id="toastT"></span><button id="toastB">Undo</button></div>
+
+<script id="seed" type="application/json">
+{
+  "schemaVersion": 2,
+  "app": "workstream-planner",
+  "snapshotName": "",
+  "people": [],
+  "tags": [],
+  "yearOrder": ["2026"],
+  "years": {
+    "2026": { "monthStart": 0, "monthEnd": 11, "availableEng": 0, "availableDesign": 0, "categories": [] }
+  }
+}
+</script>
+
+<script>
+(function(){
+"use strict";
+
+/* pristine copy for Save-as-HTML, taken before any DOM mutation */
+var PRISTINE = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+
+var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+var SWATCH = ["#8b5cf6","#22d3a7","#2e9bff","#c77dff","#ff9f1c","#f2545b","#7d8794","#e8c547","#4ade80","#f472b6"];
+var POSF = {early:0.18, mid:0.5, late:0.84};
+var SCHEMA = 2;
+var K = {state:"ewPlanner.state", good:"ewPlanner.lastGood", meta:"ewPlanner.meta",
+         snap:"ewPlanner.snap.", pre:"ewPlanner.backup.preV",
+         sheetOn:"ewPlanner.sheet.on", sheetId:"ewPlanner.sheet.id"};
+
+/* ---------------- Google Sheet data source ----------------
+   Set GOOGLE_CLIENT_ID to a Web-application OAuth 2.0 Client ID from
+   https://console.cloud.google.com/apis/credentials, with this page's
+   origin (e.g. https://yourname.github.io) added under "Authorized
+   JavaScript origins". Sign-in only works when this page is served over
+   http(s) — it will not work opened as a local file. */
+var GOOGLE_CLIENT_ID = "YOUR_CLIENT_ID.apps.googleusercontent.com";
+var SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly https://www.googleapis.com/auth/userinfo.email";
+var SHEET_TABS = ["People","Tags","Years","Categories","Workstreams","Milestones"];
+var gToken=null, gTokenExp=0, gEmail=null, gClient=null, lastSheetSync=null;
+
+/* ---------------- storage shim (never throws) ---------------- */
+var mem = {}, storeOK = true;
+var S = {
+  get:function(k){ try{ return localStorage.getItem(k); }catch(e){ storeOK=false; return mem[k]===undefined?null:mem[k]; } },
+  set:function(k,v){ try{ localStorage.setItem(k,v); return true; }catch(e){ storeOK=false; mem[k]=v; return false; } },
+  del:function(k){ try{ localStorage.removeItem(k); }catch(e){ delete mem[k]; } }
+};
+try{ localStorage.setItem("ewPlanner.probe","1"); localStorage.removeItem("ewPlanner.probe"); }
+catch(e){ storeOK=false; }
+
+/* ---------------- utils ---------------- */
+var seq = Date.now()%100000;
+function uid(p){ seq++; return p+"_"+seq.toString(36)+Math.random().toString(36).slice(2,6); }
+function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function toNum(v,f){ var n=parseFloat(v); return isFinite(n)?n:(f||0); }
+function toInt(v,f){ var n=parseInt(v,10); return isFinite(n)?n:(f||0); }
+function clamp(n,a,b){ return n<a?a:(n>b?b:n); }
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function el(id){ return document.getElementById(id); }
+function fmtN(n){ return (Math.round(n*10)/10).toString(); }
+
+/* ---------------- state ---------------- */
+var st=null, ui={year:null, tab:null, selWs:null, search:"", dirtyExport:false};
+var undoRing=[], redoRing=[], MAXU=45;
+var saveTimer=null, lastSaved=null;
+
+function seed(){ return JSON.parse(el("seed").textContent); }
+
+function migrate(s){
+  if(!s || typeof s!=="object") throw new Error("not an object");
+  var v = toInt(s.schemaVersion,1);
+  if(v>SCHEMA) throw new Error("This file is older than your saved plan (plan v"+v+", app v"+SCHEMA+"). Update the HTML file.");
+  if(v<SCHEMA){ S.set(K.pre+v, JSON.stringify(s)); }
+  if(v<2){
+    s.yearOrder = s.yearOrder || Object.keys(s.years||{}).sort();
+    s.schemaVersion = 2;
+  }
+  return s;
+}
+
+function repair(s){
+  var fixed=0;
+  s.people = s.people||[]; s.tags = s.tags||[]; s.years = s.years||{};
+  s.yearOrder = (s.yearOrder||Object.keys(s.years)).filter(function(y){ return s.years[y]; });
+  Object.keys(s.years).forEach(function(y){ if(s.yearOrder.indexOf(y)<0) s.yearOrder.push(y); });
+  var pids={}, tids={};
+  s.people.forEach(function(p){ p.id=p.id||uid("p"); p.roles=(p.roles&&p.roles.length)?p.roles:["pm"]; p.archived=!!p.archived; pids[p.id]=1; });
+  s.tags.forEach(function(t){ t.id=t.id||uid("t"); t.color=t.color||SWATCH[0]; tids[t.id]=1; });
+  s.yearOrder.forEach(function(y){
+    var Y=s.years[y]; Y.categories=Y.categories||[];
+    Y.monthStart=clamp(toInt(Y.monthStart,0),0,11); Y.monthEnd=clamp(toInt(Y.monthEnd,11),0,11);
+    if(Y.monthEnd<Y.monthStart){ Y.monthEnd=Y.monthStart; fixed++; }
+    Y.categories.forEach(function(c){
+      c.id=c.id||uid("c"); c.color=c.color||SWATCH[0];
+      c.teams=(c.teams&&c.teams.length)?c.teams:[{id:uid("tm"),name:c.name||"Team",engPool:0}];
+      c.teams.forEach(function(t){ t.id=t.id||uid("tm"); t.engPool=toNum(t.engPool,0); });
+      if(c.defaultPmId && !pids[c.defaultPmId]){ c.defaultPmId=null; fixed++; }
+      c.designPool = toNum(c.designPool,0);
+      c.workstreams=c.workstreams||[];
+      c.workstreams.forEach(function(w){
+        w.id=w.id||uid("w");
+        if(!w.teamId || !c.teams.some(function(t){return t.id===w.teamId;})){ w.teamId=c.teams[0].id; fixed++; }
+        w.tagIds=(w.tagIds||[]).filter(function(x){ return tids[x]; });
+        w.startMonth=clamp(toInt(w.startMonth,Y.monthStart),0,11);
+        w.endMonth=clamp(toInt(w.endMonth,w.startMonth),0,11);
+        if(w.endMonth<w.startMonth){ w.endMonth=w.startMonth; fixed++; }
+        w.pmMode = (w.pmMode==="explicit")?"explicit":"inherit";
+        if(w.pmId && !pids[w.pmId]){ w.pmId=null; fixed++; }
+        w.engNamed=dedupe((w.engNamed||[]).filter(function(x){return pids[x];}));
+        w.designNamed=dedupe((w.designNamed||[]).filter(function(x){return pids[x];}));
+        w.engUnnamed=toNum(w.engUnnamed,0); w.designUnnamed=toNum(w.designUnnamed,0);
+        w.milestones=(w.milestones||[]).map(function(m){
+          return {id:m.id||uid("m"), month:clamp(toInt(m.month,w.startMonth),0,11),
+                  pos:POSF[m.pos]?m.pos:"mid", text:m.text||"",
+                  status:(m.status==="done"||m.status==="risk")?m.status:"planned"};
+        });
+        w.notes=w.notes||"";
+      });
+    });
+  });
+  return fixed;
+}
+function dedupe(a){ var o={},r=[]; a.forEach(function(x){ if(!o[x]){o[x]=1;r.push(x);} }); return r; }
+
+/* ---------------- lookups ---------------- */
+var MISSING={id:null,name:"[removed]",roles:[],archived:true,_missing:true};
+function person(id){ if(!id) return null; for(var i=0;i<st.people.length;i++) if(st.people[i].id===id) return st.people[i]; return MISSING; }
+function pname(id){ var p=person(id); if(!p) return null; if(p._missing) return "[removed]"; return p.name && p.name.trim() ? p.name : placeholderName(p); }
+function placeholderName(p){
+  var n=0,k=0;
+  for(var i=0;i<st.people.length;i++){ var q=st.people[i]; if(!q.name||!q.name.trim()){ n++; if(q.id===p.id) k=n; } }
+  return n>1 ? ("To be hired #"+k) : "To be hired";
+}
+function tag(id){ for(var i=0;i<st.tags.length;i++) if(st.tags[i].id===id) return st.tags[i]; return null; }
+function Y(){ return st.years[ui.year]; }
+function months(y){ var Yr=st.years[y], a=[]; for(var m=Yr.monthStart;m<=Yr.monthEnd;m++) a.push(m); return a; }
+function effEng(w){ return w.engNamed.length + toNum(w.engUnnamed,0); }
+function effDes(w){ return w.designNamed.length + toNum(w.designUnnamed,0); }
+function resolvedPm(c,w){ return w.pmMode==="explicit" ? w.pmId : (c.defaultPmId||null); }
+function active(w,m){ return m>=w.startMonth && m<=w.endMonth; }
+function catPool(c){ return c.teams.reduce(function(a,t){ return a+toNum(t.engPool,0); },0); }
+function eachWs(y,fn){ st.years[y].categories.forEach(function(c){ c.workstreams.forEach(function(w){ fn(w,c); }); }); }
+function findWs(id){ var r=null; st.yearOrder.forEach(function(y){ eachWs(y,function(w,c){ if(w.id===id) r={w:w,c:c,y:y}; }); }); return r; }
+
+/* ---------------- persistence ---------------- */
+function scheduleSave(){
+  ui.dirtyExport=true;
+  if(saveTimer) clearTimeout(saveTimer);
+  saveTimer=setTimeout(doSave,400);
+}
+function doSave(){
+  saveTimer=null;
+  var json;
+  try{ json=JSON.stringify(st); }catch(e){ toast("Could not serialize plan"); return; }
+  var ok=S.set(K.state,json);
+  if(ok){
+    var meta=readMeta(); meta.snapIx=((meta.snapIx||0)+1)%10;
+    S.set(K.snap+meta.snapIx, json); writeMeta(meta);
+    lastSaved=new Date();
+  }
+  renderStatus();
+}
+function readMeta(){ try{ return JSON.parse(S.get(K.meta)||"{}")||{}; }catch(e){ return {}; } }
+function writeMeta(m){ S.set(K.meta, JSON.stringify(m)); }
+function markGood(){ try{ S.set(K.good, JSON.stringify(st)); }catch(e){} }
+
+/* ---------------- mutation + undo ---------------- */
+function mutate(fn,opts){
+  opts=opts||{};
+  undoRing.push(JSON.stringify(st)); if(undoRing.length>MAXU) undoRing.shift();
+  redoRing.length=0;
+  try{ fn(); }catch(e){ undoRing.pop(); toast("Change failed: "+e.message); return; }
+  repair(st);
+  scheduleSave();
+  renderAll(opts);
+}
+function undo(){ if(!undoRing.length) return; redoRing.push(JSON.stringify(st)); st=JSON.parse(undoRing.pop()); repair(st); scheduleSave(); renderAll({full:true}); toast("Undone"); }
+function redo(){ if(!redoRing.length) return; undoRing.push(JSON.stringify(st)); st=JSON.parse(redoRing.pop()); repair(st); scheduleSave(); renderAll({full:true}); toast("Redone"); }
+
+var toastT=null;
+function toast(msg,undoable){
+  el("toastT").textContent=msg;
+  el("toastB").style.display = undoable? "":"none";
+  el("toast").classList.add("on");
+  if(toastT) clearTimeout(toastT);
+  toastT=setTimeout(function(){ el("toast").classList.remove("on"); },5200);
+}
+
+/* ---------------- capacity math ---------------- */
+function catLoad(y,c,m){ var s=0; c.workstreams.forEach(function(w){ if(active(w,m)) s+=effEng(w); }); return s; }
+function catDes(y,c,m){ var s=0; c.workstreams.forEach(function(w){ if(active(w,m)) s+=effDes(w); }); return s; }
+function teamLoad(c,tid,m){ var s=0; c.workstreams.forEach(function(w){ if(w.teamId===tid && active(w,m)) s+=effEng(w); }); return s; }
+function totalEng(y,m){ var s=0; st.years[y].categories.forEach(function(c){ s+=catLoad(y,c,m); }); return s; }
+function totalDes(y,m){ var s=0; st.years[y].categories.forEach(function(c){ s+=catDes(y,c,m); }); return s; }
+
+/* ---------------- problems ---------------- */
+function problems(){
+  var out=[];
+  st.people.forEach(function(p){ if(!p.roles.length) out.push({s:"w",t:"Person with no role assigned",go:null}); });
+  st.yearOrder.forEach(function(y){
+    var Yr=st.years[y];
+    Yr.categories.forEach(function(c){
+      if(!c.name||!c.name.trim()) out.push({s:"w",t:y+": a category has no name"});
+      if(!c.defaultPmId) out.push({s:"w",t:y+" · "+(c.name||"category")+": no product manager set"});
+      months(y).forEach(function(m){
+        var load=catLoad(y,c,m), pool=catPool(c);
+        if(pool>0 && load>pool) out.push({s:"e",t:y+" · "+c.name+" over-allocated in "+MON[m]+": "+fmtN(load)+" eng against a pool of "+fmtN(pool)});
+        if(c.teams.length>1) c.teams.forEach(function(t){
+          var tl=teamLoad(c,t.id,m);
+          if(t.engPool>0 && tl>t.engPool) out.push({s:"e",t:y+" · "+c.name+" / "+t.name+" over-allocated in "+MON[m]+": "+fmtN(tl)+" of "+fmtN(t.engPool)});
+        });
+      });
+      c.workstreams.forEach(function(w){
+        var lbl=y+" · "+(w.name||"untitled");
+        if(!w.name||!w.name.trim()) out.push({s:"w",t:y+": untitled workstream",go:w.id});
+        if(w.endMonth<w.startMonth) out.push({s:"e",t:lbl+": ends before it starts",go:w.id});
+        if(w.endMonth<Yr.monthStart||w.startMonth>Yr.monthEnd) out.push({s:"e",t:lbl+": falls outside the visible month range",go:w.id});
+        if(effEng(w)===0 && effDes(w)===0) out.push({s:"w",t:lbl+": no engineers or designers assigned",go:w.id});
+        if(!resolvedPm(c,w)) out.push({s:"w",t:lbl+": no product manager",go:w.id});
+        w.milestones.forEach(function(m){
+          if(!m.text||!m.text.trim()) out.push({s:"w",t:lbl+": a milestone has no text",go:w.id});
+        });
+      });
+    });
+    /* named people double-booked */
+    var byM={};
+    months(y).forEach(function(m){ byM[m]={}; });
+    eachWs(y,function(w){
+      w.engNamed.concat(w.designNamed).forEach(function(pid){
+        for(var m=w.startMonth;m<=w.endMonth;m++){ if(!byM[m])continue; byM[m][pid]=(byM[m][pid]||0)+1; }
+      });
+    });
+    Object.keys(byM).forEach(function(m){
+      Object.keys(byM[m]).forEach(function(pid){
+        if(byM[m][pid]>1) out.push({s:"w",t:y+": "+pname(pid)+" is on "+byM[m][pid]+" workstreams at once in "+MON[m]});
+      });
+    });
+  });
+  return out;
+}
+
+/* ================= RENDER ================= */
+
+function renderStatus(){
+  var bits=[];
+  bits.push(lastSaved? ("Saved "+lastSaved.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})) : "Not saved yet");
+  var meta=readMeta();
+  if(meta.lastExportAt){
+    var d=Math.floor((Date.now()-meta.lastExportAt)/86400000);
+    bits.push(d<1?"exported today":("exported "+d+"d ago"));
+  } else bits.push("never exported");
+  el("savestat").textContent = bits.join(" · ");
+  el("bUndo").disabled = !undoRing.length;
+  el("bRedo").disabled = !redoRing.length;
+  var pr=problems(), b=el("bProb");
+  if(pr.length){ b.className="pbadge"; b.textContent=pr.length+" issue"+(pr.length>1?"s":""); }
+  else { b.className="pbadge clean"; b.textContent="No issues"; }
+}
+
+function renderBanners(){
+  var h="";
+  if(!storeOK) h+='<div class="banner bad"><span>This browser will not save your work. Use Chrome, or export your plan before closing.</span></div>';
+  var sp=sheetPrefs();
+  if(usedSeed && !sp.on) h+='<div class="banner att"><span>No saved plan found in this browser — starting blank. Import a .json export or connect a Google Sheet from the Admin tab.</span><button data-act="dismissSeed">Dismiss</button></div>';
+  var meta=readMeta();
+  var stale = !meta.lastExportAt || (Date.now()-meta.lastExportAt)>7*86400000;
+  if(stale && !usedSeed && !sp.on) h+='<div class="banner att"><span>Your plan lives in this browser only. Export or save a copy so it survives a cleared cache or a new machine.</span><button data-act="exportJson">Export now</button></div>';
+  if(sp.on && !gToken) h+='<div class="banner att"><span>Google Sheet mode is on. Sign in with Google to load your plan.</span><button data-act="sheetSignin">Sign in with Google</button></div>';
+  el("banners").innerHTML=h;
+}
+var usedSeed=false;
+
+(function watchTopHeight(){
+  var top=document.querySelector(".top");
+  if(!top) return;
+  function setH(h){ document.documentElement.style.setProperty("--topH", Math.ceil(h)+"px"); }
+  if(window.ResizeObserver){
+    new ResizeObserver(function(entries){ setH(entries[0].contentRect.height); }).observe(top);
+  } else {
+    setH(top.getBoundingClientRect().height);
+    window.addEventListener("resize", function(){ setH(top.getBoundingClientRect().height); });
+  }
+})();
+
+function syncScrollerHeaders(){
+  document.querySelectorAll(".scroller").forEach(function(sc){
+    var wrap=sc.previousElementSibling;
+    if(!wrap || !wrap.classList.contains("mheadWrap")) return;
+    var cells=wrap.querySelector(".cells");
+    if(!cells) return;
+    sc.addEventListener("scroll", function(){ cells.style.transform="translateX(-"+sc.scrollLeft+"px)"; });
+  });
+}
+
+function renderTabs(){
+  var h="";
+  st.yearOrder.forEach(function(y){ h+='<button data-tab="'+y+'"'+(ui.tab===y?' class="on"':'')+'>'+y+'</button>'; });
+  h+='<button data-tab="admin"'+(ui.tab==="admin"?' class="on"':'')+'>Admin</button>';
+  el("tabs").innerHTML=h;
+}
+
+function renderAll(opts){
+  opts=opts||{};
+  renderTabs(); renderBanners(); renderStatus();
+  var v=el("views"), h="";
+  st.yearOrder.forEach(function(y){ h+='<div class="view'+(ui.tab===y?' on':'')+'" data-v="'+y+'">'+boardHTML(y)+'</div>'; });
+  h+='<div class="view'+(ui.tab==="admin"?' on':'')+'" data-v="admin">'+adminHTML()+'</div>';
+  v.innerHTML=h;
+  syncScrollerHeaders();
+  if(opts.full!==false && !opts.keepInsp) renderInspector();
+  markGood();
+}
+
+/* ---------- board ---------- */
+function boardHTML(y){
+  var Yr=st.years[y], ms=months(y), n=ms.length;
+  var gcols='grid-template-columns:repeat('+n+',minmax(var(--mw),1fr))';
+  function cells(cls){
+    var s="";
+    ms.forEach(function(m){ s+='<div class="'+cls+(m%3===0?' q':'')+'"></div>'; });
+    return s;
+  }
+  /* month header (sticky, outside the horizontal scroller so vertical stickiness works) */
+  var h='<div class="mheadWrap"><div class="brow mhead"><div class="gut"><span class="lbl">Workstream</span></div><div class="cells" style="'+gcols+'">';
+  ms.forEach(function(m){ h+='<div class="cell'+(m%3===0?' q':'')+'">'+MON[m]+'</div>'; });
+  h+='</div></div></div>';
+
+  h+='<div class="scroller"><div class="board">';
+
+  Yr.categories.forEach(function(c,ci){
+    var pool=catPool(c), maxL=Math.max(pool,1);
+    ms.forEach(function(m){ maxL=Math.max(maxL,catLoad(y,c,m)); });
+    var pmn=pname(c.defaultPmId);
+    h+='<div class="cat">';
+    /* category header */
+    h+='<div class="brow cathd"><div class="gut">'
+      +'<span class="crail" style="background:'+esc(c.color)+'"></span><div><div class="cname">'+esc(c.name)+'</div>'
+      +'<div class="cmeta">'+(pmn?esc(pmn):'<span style="color:var(--att)">PM unassigned</span>')
+      +' · pool '+fmtN(pool)+' eng · '+c.workstreams.length+' workstream'+(c.workstreams.length===1?'':'s')+'</div></div></div>';
+    h+='<div class="cells" style="'+gcols+'">';
+    ms.forEach(function(m){
+      var load=catLoad(y,c,m), over=pool>0&&load>pool;
+      var hgt=Math.round((load/maxL)*26);
+      h+='<div class="loadcell'+(m%3===0?' q':'')+'" style="--cc:'+esc(c.color)+'">';
+      if(pool>0) h+='<div class="poolline" style="bottom:'+(6+Math.round((pool/maxL)*26))+'px"></div>';
+      h+='<span class="lnum'+(over?' over':'')+'">'+(load?fmtN(load):"")+'</span>';
+      h+='<div class="lbar'+(over?' over':'')+'" style="height:'+Math.max(load?2:0,hgt)+'px"></div>';
+      h+='</div>';
+    });
+    h+='</div></div>';
+
+    if(!c.workstreams.length){
+      h+='<div class="brow emptyrow"><div class="gut"></div><div class="cells" style="'+gcols+'">'
+        +'<div class="emptytrack" style="grid-column:1/-1"><div class="dash"></div><span>no planned work</span></div>'
+        +'</div></div>';
+    }
+
+    var multi = c.teams.length>1;
+    c.teams.forEach(function(t){
+      var list=c.workstreams.filter(function(w){ return w.teamId===t.id; });
+      if(multi){
+        h+='<div class="brow teamrow"><div class="gut"><span class="crail" style="background:'+esc(c.color)+';opacity:.4"></span><span class="tn">'+esc(t.name)+' · pool '+fmtN(t.engPool)+'</span></div>'
+          +'<div class="cells" style="'+gcols+'">'+cells("cell")+'</div></div>';
+      }
+      list.forEach(function(w){ h+=wsRowHTML(y,c,w,ms,n,gcols,cells); });
+    });
+    h+='<div class="brow addwsrow"><div class="gut"><button class="ib" data-addws="1" data-y="'+y+'" data-ci="'+ci+'">+ workstream</button></div><div class="cells" style="'+gcols+'">'+cells("cell")+'</div></div>';
+    h+='</div>';
+  });
+
+  /* rollup */
+  h+='<div class="rollup">';
+  h+='<div class="brow"><div class="gut"><div class="rlbl">Engineering demand</div><div class="rsub">across every workstream entered</div></div>'
+    +'<div class="cells" style="'+gcols+'">';
+  ms.forEach(function(m){
+    var d=totalEng(y,m), av=toNum(Yr.availableEng,0), over=av>0&&d>av;
+    var pct=av>0?Math.min(100,(d/av)*100):0;
+    h+='<div class="rcell'+(m%3===0?' q':'')+'"><div class="rnum'+(over?' over':'')+'">'+fmtN(d)+(av>0?' <span class="of">/ '+fmtN(av)+'</span>':'')+'</div>'
+      +'<div class="rtrack"><span class="'+(over?'over':'')+'" style="width:'+pct+'%"></span></div></div>';
+  });
+  h+='</div></div>';
+  var anyDes=false; eachWs(y,function(w){ if(effDes(w)>0) anyDes=true; });
+  if(anyDes){
+    h+='<div class="brow"><div class="gut"><div class="rlbl">Design demand</div><div class="rsub">named plus unnamed</div></div>'
+      +'<div class="cells" style="'+gcols+'">';
+    ms.forEach(function(m){
+      var d=totalDes(y,m), av=toNum(Yr.availableDesign,0), over=av>0&&d>av;
+      var pct=av>0?Math.min(100,(d/av)*100):0;
+      h+='<div class="rcell'+(m%3===0?' q':'')+'"><div class="rnum'+(over?' over':'')+'">'+fmtN(d)+(av>0?' <span class="of">/ '+fmtN(av)+'</span>':'')+'</div>'
+        +'<div class="rtrack"><span class="'+(over?'over':'')+'" style="width:'+pct+'%"></span></div></div>';
+    });
+    h+='</div></div>';
+  }
+  h+='</div>';
+
+  h+='</div></div>';
+
+  h+='<div class="legend">'
+    +'<span><i class="lgd"></i>milestone planned</span>'
+    +'<span><i class="lgd f"></i>done</span>'
+    +'<span><i class="lgd r"></i>at risk</span>'
+    +'<span><i class="lgsw" style="background:var(--bad)"></i>over pool</span>'
+    +'<span>dashed line on a month = that category’s engineering pool</span>'
+    +'<span>drag a bar to move it, drag its edge to resize, click to edit</span>'
+    +'<span>hover or tab to a diamond to read its milestone</span>'
+    +'</div>';
+  return h;
+}
+
+function wsRowHTML(y,c,w,ms,n,gcols,cells){
+  var Yr=st.years[y];
+  var s=clamp(w.startMonth,Yr.monthStart,Yr.monthEnd), e=clamp(w.endMonth,Yr.monthStart,Yr.monthEnd);
+  var left=((s-Yr.monthStart)/n)*100, wid=((e-s+1)/n)*100;
+  var eng=effEng(w), des=effDes(w), pm=resolvedPm(c,w);
+  var chips="";
+  (w.tagIds||[]).forEach(function(id){ var t=tag(id); if(t) chips+='<span class="chip tag" style="color:'+esc(t.color)+';border-color:'+esc(t.color)+'66">'+esc(t.label)+'</span>'; });
+  chips+='<span class="chip">'+fmtN(eng)+' eng</span>';
+  if(des>0){
+    var dn=w.designNamed.map(pname).filter(Boolean).join(", ");
+    chips+='<span class="chip">'+(dn?esc(dn):fmtN(des)+' design')+(w.designUnnamed>0&&dn?' +'+fmtN(w.designUnnamed):'')+'</span>';
+  }
+  if(w.engNamed.length) chips+='<span class="chip">'+esc(w.engNamed.map(pname).join(", "))+'</span>';
+  if(pm && pm!==c.defaultPmId) chips+='<span class="chip pm">PM '+esc(pname(pm))+'</span>';
+  if(!pm) chips+='<span class="chip warn">no PM</span>';
+
+  var h='<div class="brow wsrow" data-ws="'+w.id+'"><div class="gut">'
+    +'<span class="stripe" style="background:'+esc(c.color)+'"></span>'
+    +'<div style="min-width:0"><div class="wsn">'+esc(w.name||"Untitled")+'</div><div class="chips">'+chips+'</div></div></div>';
+  h+='<div class="cells" style="'+gcols+'">'+cells("cell")
+    +'<div class="track" style="position:absolute;inset:0">'
+    +'<div class="bar'+(ui.selWs===w.id?' sel':'')+'" data-bar="'+w.id+'" style="left:'+left+'%;width:'+wid+'%;--cc:'+esc(c.color)+'">'
+    +'<span class="cap"></span><span class="grabL"></span><span class="grabR"></span></div>';
+  (w.milestones||[]).forEach(function(m){
+    if(m.month<Yr.monthStart||m.month>Yr.monthEnd) return;
+    var x=(((m.month-Yr.monthStart)+POSF[m.pos])/n)*100;
+    h+='<span class="msdot" style="left:'+x+'%" tabindex="0" aria-label="'+esc(MON[m.month]+" – "+(m.text||"untitled"))+'">'
+      +'<span class="dia '+esc(m.status)+'"></span>'
+      +'<span class="mstip '+esc(m.status)+'">'+esc(MON[m.month]+' · '+(m.text||"untitled"))+'</span></span>';
+  });
+  h+='</div></div></div>';
+  return h;
+}
+
+/* ---------- inspector ---------- */
+function renderInspector(){
+  var box=el("insp");
+  if(!ui.selWs){ box.classList.remove("on"); el("inspB").innerHTML=""; return; }
+  var f=findWs(ui.selWs);
+  if(!f){ ui.selWs=null; box.classList.remove("on"); return; }
+  box.classList.add("on");
+  var w=f.w, c=f.c, y=f.y, Yr=st.years[y];
+  el("inspT").textContent = c.name+" · "+y;
+
+  var h="";
+  h+='<div class="fld"><label>Workstream</label><input type="text" data-f="name" value="'+esc(w.name)+'"></div>';
+
+  h+='<div class="fld"><label>Tags</label><div class="picks">';
+  st.tags.forEach(function(t){
+    var on=w.tagIds.indexOf(t.id)>=0;
+    h+='<button class="pick'+(on?' on':'')+'" data-tagtoggle="'+t.id+'" style="'+(on?'border-color:'+esc(t.color)+';color:'+esc(t.color):'')+'">'+esc(t.label)+'</button>';
+  });
+  h+='</div></div>';
+
+  h+='<div class="row2">';
+  h+='<div class="fld"><label>Start</label><select data-f="startMonth">'+monthOpts(w.startMonth)+'</select></div>';
+  h+='<div class="fld"><label>End</label><select data-f="endMonth">'+monthOpts(w.endMonth)+'</select></div>';
+  h+='</div>';
+  if(w.startMonth<Yr.monthStart||w.endMonth>Yr.monthEnd)
+    h+='<div class="hint bad">Part of this workstream sits outside '+y+'’s visible range ('+MON[Yr.monthStart]+"–"+MON[Yr.monthEnd]+'). Widen the range in Admin or move the dates.</div>';
+
+  if(c.teams.length>1){
+    h+='<div class="fld"><label>Team</label><select data-f="teamId">';
+    c.teams.forEach(function(t){ h+='<option value="'+t.id+'"'+(w.teamId===t.id?' selected':'')+'>'+esc(t.name)+'</option>'; });
+    h+='</select></div>';
+  }
+
+  h+='<div class="sec">Product manager</div>';
+  h+='<div class="fld"><select data-f="pm">';
+  h+='<option value="__inherit"'+(w.pmMode==="inherit"?' selected':'')+'>Inherited from '+esc(c.name)+(c.defaultPmId?" · "+esc(pname(c.defaultPmId)):" · nobody set")+'</option>';
+  h+='<option value="__none"'+(w.pmMode==="explicit"&&!w.pmId?' selected':'')+'>Nobody (unstaffed)</option>';
+  st.people.filter(function(p){ return !p.archived && p.roles.indexOf("pm")>=0; }).forEach(function(p){
+    h+='<option value="'+p.id+'"'+(w.pmMode==="explicit"&&w.pmId===p.id?' selected':'')+'>'+esc(pname(p.id))+'</option>';
+  });
+  h+='</select></div>';
+
+  h+='<div class="sec">Engineering</div>';
+  h+='<div class="fld"><label>Named engineers</label><div class="picks">';
+  var engRoster=st.people.filter(function(p){ return !p.archived && p.roles.indexOf("eng")>=0; });
+  if(!engRoster.length) h+='<span class="hint">No one in the roster has the engineer role. Add people in Admin, or just use a count below.</span>';
+  engRoster.forEach(function(p){
+    var on=w.engNamed.indexOf(p.id)>=0;
+    h+='<button class="pick'+(on?' on':'')+'" data-engtoggle="'+p.id+'">'+esc(pname(p.id))+'</button>';
+  });
+  h+='</div></div>';
+  h+='<div class="fld"><label>Additional unnamed engineers</label><input type="number" step="0.5" min="0" data-f="engUnnamed" value="'+w.engUnnamed+'">'
+    +'<div class="calc">'+(w.engNamed.length?esc(w.engNamed.map(pname).join(", "))+" + ":"")+fmtN(w.engUnnamed)+' unnamed = <b>'+fmtN(effEng(w))+' eng</b></div></div>';
+
+  h+='<div class="sec">Design</div>';
+  h+='<div class="fld"><label>Named designers</label><div class="picks">';
+  var desRoster=st.people.filter(function(p){ return !p.archived && p.roles.indexOf("design")>=0; });
+  if(!desRoster.length) h+='<span class="hint">No one in the roster has the designer role.</span>';
+  desRoster.forEach(function(p){
+    var on=w.designNamed.indexOf(p.id)>=0;
+    h+='<button class="pick'+(on?' on':'')+'" data-destoggle="'+p.id+'">'+esc(pname(p.id))+'</button>';
+  });
+  h+='</div></div>';
+  h+='<div class="fld"><label>Additional unnamed designers</label><input type="number" step="0.5" min="0" data-f="designUnnamed" value="'+w.designUnnamed+'">'
+    +'<div class="calc">'+fmtN(effDes(w))+' design'+(effDes(w)===0?' · hidden on the board':'')+'</div></div>';
+
+  h+='<div class="sec">Milestones<span class="spacer"></span><span class="hint" style="margin:0">one per line</span></div>';
+  h+='<div class="fld"><textarea data-f="msbulk" spellcheck="false">'+esc(msToText(w))+'</textarea>'
+    +'<div class="hint">Format: <b>Month | text | status | position</b>. Status: planned, done, risk. Position: early, mid, late. '
+    +'Only the month and text are required. Example: <b>Nov | Utah manual billing starts | planned | mid</b></div></div>';
+
+  h+='<div class="sec">Capacity for '+esc(c.name)+'</div>';
+  h+='<div class="mini"><div class="minirow">';
+  months(y).forEach(function(m){ h+='<div class="minic">'+MON[m].slice(0,1)+'</div>'; });
+  h+='</div><div class="minirow">';
+  months(y).forEach(function(m){
+    var load=catLoad(y,c,m), pool=catPool(c), over=pool>0&&load>pool;
+    h+='<div class="minic'+(over?' over':(active(w,m)?' on':''))+'" title="'+MON[m]+': '+fmtN(load)+' of '+fmtN(pool)+'">'+fmtN(load)+'</div>';
+  });
+  h+='</div></div>';
+  h+='<div class="hint">Pool '+fmtN(catPool(c))+' engineers. Red means the category is over its pool that month.</div>';
+
+  h+='<div class="sec">Notes</div>';
+  h+='<div class="fld"><textarea data-f="notes" style="min-height:56px">'+esc(w.notes)+'</textarea></div>';
+
+  h+='<div class="sec">&nbsp;</div>';
+  h+='<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ib" data-act="dupWs">Duplicate</button>'
+    +'<button class="ib del" data-act="delWs">Delete workstream</button></div>';
+
+  var otherYears=st.yearOrder.filter(function(oy){ return oy!==y; });
+  if(otherYears.length){
+    h+='<div class="sec">Copy to another year</div>';
+    h+='<div style="display:flex;gap:8px;flex-wrap:wrap">';
+    otherYears.forEach(function(oy){ h+='<button class="ib" data-copyws="'+oy+'">Copy to '+oy+'</button>'; });
+    h+='</div>';
+  }
+
+  el("inspB").innerHTML=h;
+}
+function monthOpts(sel){
+  var s="";
+  for(var m=0;m<12;m++) s+='<option value="'+m+'"'+(m===sel?' selected':'')+'>'+MON[m]+'</option>';
+  return s;
+}
+function msToText(w){
+  return w.milestones.slice().sort(function(a,b){return a.month-b.month;}).map(function(m){
+    return MON[m.month]+" | "+m.text+(m.status!=="planned"?(" | "+m.status):(m.pos!=="mid"?" | planned":""))+(m.pos!=="mid"?" | "+m.pos:"");
+  }).join("\n");
+}
+function textToMs(txt,old){
+  var byKey={}; (old||[]).forEach(function(m){ byKey[m.month+"|"+m.text]=m.id; });
+  var out=[];
+  String(txt||"").split("\n").forEach(function(line){
+    if(!line.trim()) return;
+    var p=line.split("|").map(function(x){ return x.trim(); });
+    var mi=MON.findIndex(function(nm){ return nm.toLowerCase()===p[0].toLowerCase().slice(0,3); });
+    if(mi<0){ var num=parseInt(p[0],10); mi=isFinite(num)?clamp(num-1,0,11):0; }
+    var text=p[1]||"";
+    var status="planned", pos="mid";
+    for(var i=2;i<p.length;i++){
+      var v=(p[i]||"").toLowerCase();
+      if(v==="planned"||v==="done"||v==="risk") status=v;
+      if(v==="early"||v==="mid"||v==="late") pos=v;
+    }
+    out.push({id:byKey[mi+"|"+text]||uid("m"), month:mi, pos:pos, text:text, status:status});
+  });
+  return out;
+}
+
+/* ---------- admin ---------- */
+function adminHTML(){
+  var h='<div class="acols"><div>';
+
+  /* google sheet */
+  var sp=sheetPrefs();
+  h+='<div class="card"><h3>Google Sheet</h3><div class="cs">Load this plan from a Google Sheet instead of editing it here. Read-only — changes made in this app are never written back to the Sheet.</div>';
+  h+='<div class="fld"><label>Sheet ID</label><input type="text" id="sheetIdInput" data-sheetf="id" placeholder="1AbCdEfGhIjKlmNoPQRstuVWXyz..." value="'+esc(sp.id)+'">'
+    +'<div class="hint">From the Sheet\'s URL: docs.google.com/spreadsheets/d/<b>this part</b>/edit</div></div>';
+  h+='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
+    +'<button class="ib" data-act="sheetToggle">'+(sp.on?"Using Google Sheet — turn off":"Use Google Sheet")+'</button>'
+    +'<button class="ib" data-act="sheetSignin">'+(gToken?("Signed in"+(gEmail?(" as "+esc(gEmail)):"")+" — sign out"):"Sign in with Google")+'</button>'
+    +'<button class="ib" data-act="sheetRefresh">Refresh from Sheet</button>'
+    +'</div>';
+  if(!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.indexOf("YOUR_CLIENT_ID")===0)
+    h+='<div class="hint bad" style="margin-top:8px">Google sign-in isn\'t configured yet — set GOOGLE_CLIENT_ID near the top of the script.</div>';
+  if(lastSheetSync) h+='<div class="hint" style="margin-top:8px">Last loaded '+esc(lastSheetSync.toLocaleString())+'</div>';
+  h+='</div>';
+
+  /* people */
+  h+='<div class="card"><h3>People</h3><div class="cs">Leave a name blank for a role you have not hired yet. Renaming here updates every workstream.</div><div class="lst">';
+  st.people.forEach(function(p,i){
+    h+='<div class="item"><input class="grow" type="text" data-pf="name" data-pi="'+i+'" value="'+esc(p.name)+'" placeholder="(to be hired)">';
+    ["pm","eng","design"].forEach(function(r){
+      h+='<button class="pick'+(p.roles.indexOf(r)>=0?' on':'')+'" data-prole="'+r+'" data-pi="'+i+'">'+(r==="pm"?"PM":r==="eng"?"Eng":"Design")+'</button>';
+    });
+    h+='<button class="ib del" data-delperson="'+p.id+'">Remove</button></div>';
+  });
+  h+='</div><div style="margin-top:9px"><button class="ib" data-act="addPerson">+ Add person</button></div></div>';
+
+  /* tags */
+  h+='<div class="card"><h3>Tags</h3><div class="cs">Shown as a small label on every workstream row.</div><div class="lst">';
+  st.tags.forEach(function(t,i){
+    h+='<div class="item"><input class="grow" type="text" data-tf="label" data-ti="'+i+'" value="'+esc(t.label)+'"><div class="sw">';
+    SWATCH.forEach(function(col){ h+='<button data-tcol="'+col+'" data-ti="'+i+'" style="background:'+col+'" class="'+(t.color===col?"on":"")+'"></button>'; });
+    h+='</div><button class="ib del" data-deltag="'+t.id+'">Remove</button></div>';
+  });
+  h+='</div><div style="margin-top:9px"><button class="ib" data-act="addTag">+ Add tag</button></div></div>';
+
+  /* years */
+  h+='<div class="card"><h3>Years and capacity</h3><div class="cs">The visible range controls how many month columns each board shows.</div><div class="lst">';
+  st.yearOrder.forEach(function(y){
+    var Yr=st.years[y];
+    h+='<div class="item" style="align-items:flex-start"><div class="grow"><b>'+esc(y)+'</b></div>'
+      +'<label class="cs" style="margin:0">from</label><select data-yf="monthStart" data-y="'+y+'">'+monthOpts(Yr.monthStart)+'</select>'
+      +'<label class="cs" style="margin:0">to</label><select data-yf="monthEnd" data-y="'+y+'">'+monthOpts(Yr.monthEnd)+'</select>'
+      +'<label class="cs" style="margin:0">eng avail</label><input type="number" step="1" min="0" data-yf="availableEng" data-y="'+y+'" value="'+toNum(Yr.availableEng,0)+'">'
+      +'<label class="cs" style="margin:0">design avail</label><input type="number" step="0.5" min="0" data-yf="availableDesign" data-y="'+y+'" value="'+toNum(Yr.availableDesign,0)+'">'
+      +(st.yearOrder.length>1?'<button class="ib del" data-delyear="'+y+'">Remove</button>':'')
+      +'</div>';
+  });
+  h+='</div><div style="margin-top:9px;display:flex;gap:8px;flex-wrap:wrap"><button class="ib" data-act="addYear">+ Add year</button>';
+  st.yearOrder.forEach(function(y){
+    st.yearOrder.forEach(function(y2){
+      if(y!==y2) h+='<button class="ib" data-copyyear="'+y+'>'+y2+'">Copy '+y+' structure to '+y2+'</button>';
+    });
+  });
+  h+='</div></div>';
+
+  h+='</div><div>';
+
+  /* categories per year */
+  st.yearOrder.forEach(function(y){
+    var Yr=st.years[y];
+    h+='<div class="card"><h3>'+esc(y)+' categories</h3><div class="cs">The engineering pool is what over-allocation is measured against.</div><div class="lst">';
+    Yr.categories.forEach(function(c,ci){
+      h+='<div class="item" style="align-items:flex-start;flex-direction:column;gap:7px">';
+      h+='<div style="display:flex;gap:8px;align-items:center;width:100%;flex-wrap:wrap">'
+        +'<input class="grow" type="text" data-cf="name" data-y="'+y+'" data-ci="'+ci+'" value="'+esc(c.name)+'">'
+        +'<div class="sw">'+SWATCH.map(function(col){ return '<button data-ccol="'+col+'" data-y="'+y+'" data-ci="'+ci+'" style="background:'+col+'" class="'+(c.color===col?"on":"")+'"></button>'; }).join("")+'</div>'
+        +'<button class="ib" data-cmove="-1" data-y="'+y+'" data-ci="'+ci+'">&uarr;</button>'
+        +'<button class="ib" data-cmove="1" data-y="'+y+'" data-ci="'+ci+'">&darr;</button>'
+        +'<button class="ib del" data-delcat="'+c.id+'" data-y="'+y+'">Remove</button></div>';
+      h+='<div style="display:flex;gap:8px;align-items:center;width:100%;flex-wrap:wrap">'
+        +'<label class="cs" style="margin:0">PM</label><select data-cf="defaultPmId" data-y="'+y+'" data-ci="'+ci+'" style="width:auto">'
+        +'<option value="">nobody</option>'
+        + st.people.filter(function(p){return !p.archived && p.roles.indexOf("pm")>=0;}).map(function(p){
+            return '<option value="'+p.id+'"'+(c.defaultPmId===p.id?' selected':'')+'>'+esc(pname(p.id))+'</option>'; }).join("")
+        +'</select>';
+      c.teams.forEach(function(t,ti){
+        h+='<label class="cs" style="margin:0">'+(c.teams.length>1?esc(t.name):"eng pool")+'</label>'
+          +'<input type="number" step="0.5" min="0" data-tmf="engPool" data-y="'+y+'" data-ci="'+ci+'" data-ti2="'+ti+'" value="'+toNum(t.engPool,0)+'">';
+        if(c.teams.length>1) h+='<button class="ib del" data-delteam="'+t.id+'" data-y="'+y+'" data-ci="'+ci+'">&times;</button>';
+      });
+      h+='<button class="ib" data-addteam="1" data-y="'+y+'" data-ci="'+ci+'">+ team</button>';
+      h+='<button class="ib" data-addws="1" data-y="'+y+'" data-ci="'+ci+'">+ workstream</button>';
+      h+='</div></div>';
+    });
+    h+='</div><div style="margin-top:9px"><button class="ib" data-addcat="'+y+'">+ Add category</button></div></div>';
+  });
+
+  /* quick add */
+  h+='<div class="card"><h3>Quick add workstreams</h3><div class="cs">One per line. Fastest way to fill a year.</div>'
+    +'<div class="fld"><textarea id="qadd" spellcheck="false" placeholder="Medicaid &gt; Missouri state expansion | Feb-Dec | eng 2 | design 1 | pm Matt | Growth"></textarea>'
+    +'<div class="hint">Format: <b>Category &gt; Name | StartMon-EndMon | eng N | design N | pm Name | Tag, Tag</b>. '
+    +'Only the category, name and months are required. An unknown category is created.</div></div>'
+    +'<div style="display:flex;gap:8px;align-items:center"><label class="cs" style="margin:0">into</label><select id="qaddYear" style="width:auto;background:var(--pan2);border:1px solid var(--ln);color:var(--t1);border-radius:6px;padding:5px 8px">'
+    + st.yearOrder.map(function(y){ return '<option value="'+y+'"'+(y===ui.year?' selected':'')+'>'+y+'</option>'; }).join("")
+    +'</select><button class="ib" data-act="quickAdd">Add these</button></div></div>';
+
+  h+='</div></div>';
+
+  /* flat list */
+  h+='<div class="card"><h3>All workstreams</h3><div class="cs">Click a row to open it.</div>'
+    +'<input class="srch" id="wsSearch" placeholder="Filter by name, category, PM or tag" value="'+esc(ui.search)+'">'
+    +'<div class="flat">';
+  var q=ui.search.toLowerCase(), any=false;
+  st.yearOrder.forEach(function(y){
+    st.years[y].categories.forEach(function(c){
+      c.workstreams.forEach(function(w){
+        var pm=pname(resolvedPm(c,w))||"";
+        var tags=(w.tagIds||[]).map(function(id){ var t=tag(id); return t?t.label:""; }).join(" ");
+        var hay=(y+" "+c.name+" "+w.name+" "+pm+" "+tags).toLowerCase();
+        if(q && hay.indexOf(q)<0) return;
+        any=true;
+        h+='<div class="flatrow" data-open="'+w.id+'"><div><div class="n">'+esc(w.name||"Untitled")+'</div>'
+          +'<div class="c">'+esc(y)+' · '+esc(c.name)+(pm?' · '+esc(pm):'')+'</div></div>'
+          +'<div class="m">'+MON[w.startMonth]+'–'+MON[w.endMonth]+'</div>'
+          +'<div class="m">'+fmtN(effEng(w))+' eng'+(effDes(w)>0?' · '+fmtN(effDes(w))+' des':'')+'</div>'
+          +'<div class="m">'+w.milestones.length+' ms</div></div>';
+      });
+    });
+  });
+  if(!any) h+='<div class="empty">Nothing matches.</div>';
+  h+='</div></div>';
+
+  /* problems */
+  var pr=problems();
+  h+='<div class="card"><h3>Problems</h3><div class="cs">Recomputed on every change. Nothing here blocks you.</div>';
+  if(!pr.length) h+='<div class="empty">Nothing wrong right now.</div>';
+  pr.slice(0,80).forEach(function(p){
+    h+='<div class="prob"'+(p.go?' data-open="'+p.go+'"':'')+'><span class="sev '+p.s+'">'+(p.s==="e"?"error":"check")+'</span><span>'+esc(p.t)+'</span></div>';
+  });
+  if(pr.length>80) h+='<div class="empty">'+(pr.length-80)+' more.</div>';
+  h+='</div>';
+
+  /* data */
+  h+='<div class="card"><h3>Your data</h3><div class="cs">Autosaved in this browser. That copy cannot be emailed and will not follow you to another machine, so keep a file copy.</div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
+    +'<button class="ib" data-act="saveHtml">Save as HTML (recommended)</button>'
+    +'<button class="ib" data-act="exportJson">Export JSON</button>'
+    +'<button class="ib" data-act="importJson">Import JSON</button>'
+    +'<button class="ib" data-act="copyJson">Copy JSON</button>'
+    +'</div>'
+    +'<input type="file" id="fileIn" accept=".json,application/json" style="display:none">'
+    +'<div class="cs" style="margin-top:11px">Save as HTML writes a fresh copy of this page with your plan baked in. That file opens with your data on any machine and in any browser.</div>'
+    +'<div class="sec">Danger zone</div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
+    +'<button class="ib del" data-act="restoreSnap">Restore an earlier autosave</button>'
+    +'<button class="ib del" data-act="reset">Reset to the starter plan</button>'
+    +'</div></div>';
+
+  h+='<div class="card"><h3>About</h3><div class="cs">Light mode by Shane Clifford.</div></div>';
+
+  return h;
+}
+
+/* ---------- actions ---------- */
+function addWs(y,ci,partial){
+  var c=st.years[y].categories[ci];
+  var w={id:uid("w"),teamId:c.teams[0].id,name:(partial&&partial.name)||"New workstream",tagIds:(partial&&partial.tagIds)||[],
+    startMonth:(partial&&partial.startMonth!=null)?partial.startMonth:st.years[y].monthStart,
+    endMonth:(partial&&partial.endMonth!=null)?partial.endMonth:st.years[y].monthEnd,
+    pmMode:(partial&&partial.pmId)?"explicit":"inherit", pmId:(partial&&partial.pmId)||null,
+    engNamed:[],engUnnamed:(partial&&partial.eng!=null)?partial.eng:1,
+    designNamed:[],designUnnamed:(partial&&partial.design!=null)?partial.design:0,
+    milestones:[],notes:""};
+  c.workstreams.push(w);
+  return w;
+}
+function cloneYearInto(src,dst){
+  var s=clone(st.years[src]);
+  var map={};
+  s.categories.forEach(function(c){
+    var oc=c.id; c.id=uid("c"); map[oc]=c.id;
+    c.teams.forEach(function(t){ var ot=t.id; t.id=uid("tm"); map[ot]=t.id; });
+    c.workstreams.forEach(function(w){
+      w.id=uid("w");
+      w.teamId=map[w.teamId]||c.teams[0].id;
+      w.milestones.forEach(function(m){ m.id=uid("m"); });
+    });
+  });
+  st.years[dst]=s;
+}
+function parseQuick(txt,y){
+  var made=0;
+  String(txt||"").split("\n").forEach(function(line){
+    if(!line.trim()) return;
+    var gt=line.indexOf(">");
+    if(gt<0) return;
+    var catName=line.slice(0,gt).trim();
+    var rest=line.slice(gt+1).split("|").map(function(x){return x.trim();});
+    var name=rest[0]||"Untitled";
+    var sm=st.years[y].monthStart, em=st.years[y].monthEnd, eng=1, des=0, pmId=null, tags=[];
+    for(var i=1;i<rest.length;i++){
+      var seg=rest[i], low=seg.toLowerCase();
+      var rng=seg.match(/([A-Za-z]{3,})\s*[-–to]+\s*([A-Za-z]{3,})/);
+      var one=seg.match(/^([A-Za-z]{3,})$/);
+      if(rng){
+        var a=MON.findIndex(function(n){return n.toLowerCase()===rng[1].toLowerCase().slice(0,3);});
+        var b=MON.findIndex(function(n){return n.toLowerCase()===rng[2].toLowerCase().slice(0,3);});
+        if(a>=0) sm=a; if(b>=0) em=b;
+        continue;
+      }
+      if(low.indexOf("eng")===0){ eng=toNum(seg.replace(/[^0-9.]/g,""),1); continue; }
+      if(low.indexOf("des")===0){ des=toNum(seg.replace(/[^0-9.]/g,""),0); continue; }
+      if(low.indexOf("pm")===0){
+        var nm=seg.slice(2).trim().toLowerCase();
+        var p=st.people.filter(function(q){ return (q.name||"").toLowerCase()===nm; })[0];
+        if(p) pmId=p.id;
+        continue;
+      }
+      if(one){
+        var mi=MON.findIndex(function(n){return n.toLowerCase()===one[1].toLowerCase().slice(0,3);});
+        if(mi>=0){ sm=mi; em=mi; continue; }
+      }
+      seg.split(",").forEach(function(tl){
+        var t=st.tags.filter(function(x){ return x.label.toLowerCase()===tl.trim().toLowerCase(); })[0];
+        if(t) tags.push(t.id);
+      });
+    }
+    if(em<sm) em=sm;
+    var ci=st.years[y].categories.findIndex(function(c){ return c.name.toLowerCase()===catName.toLowerCase(); });
+    if(ci<0){
+      st.years[y].categories.push({id:uid("c"),name:catName,color:SWATCH[st.years[y].categories.length%SWATCH.length],
+        defaultPmId:null,designPool:0,teams:[{id:uid("tm"),name:catName,engPool:0}],workstreams:[]});
+      ci=st.years[y].categories.length-1;
+    }
+    addWs(y,ci,{name:name,startMonth:sm,endMonth:em,eng:eng,design:des,pmId:pmId,tagIds:dedupe(tags)});
+    made++;
+  });
+  return made;
+}
+
+/* ---------------- Google Sheet: auth + fetch + parse ---------------- */
+function sheetPrefs(){ return {on: S.get(K.sheetOn)==="1", id: S.get(K.sheetId)||""}; }
+function setSheetPrefs(on,id){ S.set(K.sheetOn, on?"1":"0"); S.set(K.sheetId, id||""); }
+
+function ensureTokenClient(){
+  if(gClient) return gClient;
+  if(!window.google || !google.accounts || !google.accounts.oauth2) return null;
+  gClient = google.accounts.oauth2.initTokenClient({
+    client_id: GOOGLE_CLIENT_ID,
+    scope: SHEETS_SCOPE,
+    callback: function(resp){
+      if(resp && resp.access_token){
+        gToken=resp.access_token; gTokenExp=Date.now()+((resp.expires_in||3600)*1000)-30000;
+        fetchUserEmail().then(function(){ renderAll(); loadFromSheet(); });
+      } else {
+        toast("Google sign-in failed or was cancelled");
+      }
+    }
+  });
+  return gClient;
+}
+function fetchUserEmail(){
+  return fetch("https://www.googleapis.com/oauth2/v3/userinfo",{headers:{Authorization:"Bearer "+gToken}})
+    .then(function(r){ return r.ok? r.json() : null; })
+    .then(function(j){ gEmail = (j&&j.email)||null; })
+    .catch(function(){ gEmail=null; });
+}
+function googleSignIn(){
+  if(!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.indexOf("YOUR_CLIENT_ID")===0){
+    toast("Google sign-in isn't configured yet — set GOOGLE_CLIENT_ID near the top of the script"); return;
+  }
+  var tc=ensureTokenClient();
+  if(!tc){ toast("Google sign-in library hasn't loaded yet. Check your connection and try again."); return; }
+  tc.requestAccessToken({prompt: gToken? "" : "consent"});
+}
+function googleSignOut(){
+  if(gToken && window.google && google.accounts) google.accounts.oauth2.revoke(gToken, function(){});
+  gToken=null; gTokenExp=0; gEmail=null; renderAll();
+}
+
+function rowsToObjects(rows){
+  if(!rows || !rows.length) return [];
+  var headers=rows[0].map(function(h){ return String(h==null?"":h).trim(); });
+  return rows.slice(1).filter(function(r){ return (r||[]).some(function(c){ return String(c==null?"":c).trim()!==""; }); })
+    .map(function(r){ var o={}; headers.forEach(function(h,i){ o[h]=(r[i]==null?"":r[i]); }); return o; });
+}
+function truthy(v){ v=String(v==null?"":v).trim().toLowerCase(); return v==="true"||v==="yes"||v==="1"||v==="x"||v==="y"; }
+function sheetMonIdx(str){
+  var s3=String(str==null?"":str).trim().toLowerCase().slice(0,3);
+  var i=MON.findIndex(function(m){ return m.toLowerCase()===s3; });
+  if(i>=0) return i;
+  var n=parseInt(str,10); return isFinite(n)?clamp(n-1,0,11):0;
+}
+
+function buildStateFromSheetTabs(tabs){
+  var peopleRows=rowsToObjects(tabs.People||[]), tagRows=rowsToObjects(tabs.Tags||[]),
+      yearRows=rowsToObjects(tabs.Years||[]), catRows=rowsToObjects(tabs.Categories||[]),
+      wsRows=rowsToObjects(tabs.Workstreams||[]), msRows=rowsToObjects(tabs.Milestones||[]);
+
+  var s={schemaVersion:SCHEMA, app:"workstream-planner", snapshotName:"", people:[], tags:[], yearOrder:[], years:{}};
+
+  var nameIndex={}, placeholderIndex={};
+  peopleRows.forEach(function(r){
+    var nm=String(r["Name"]||"").trim();
+    var roles=[];
+    if(truthy(r["PM"])) roles.push("pm");
+    if(truthy(r["Eng"])) roles.push("eng");
+    if(truthy(r["Design"])) roles.push("design");
+    if(!roles.length) roles.push("eng");
+    var p={id:uid("p"), name:nm, roles:roles, archived:truthy(r["Archived"])};
+    s.people.push(p);
+    if(nm) nameIndex[nm.toLowerCase()]=p;
+  });
+  var blanks=s.people.filter(function(p){ return !p.name || !p.name.trim(); });
+  blanks.forEach(function(p,i){ placeholderIndex[(blanks.length>1?("to be hired #"+(i+1)):"to be hired")]=p; });
+  function findPersonId(nameStr){
+    var k=String(nameStr||"").trim().toLowerCase(); if(!k) return null;
+    var p=nameIndex[k]||placeholderIndex[k]; return p?p.id:null;
+  }
+  function namesToIds(str){
+    return String(str||"").split(",").map(function(x){return x.trim();}).filter(Boolean).map(findPersonId).filter(Boolean);
+  }
+
+  var tagIndex={};
+  tagRows.forEach(function(r){
+    var label=String(r["Label"]||"").trim(); if(!label) return;
+    var t={id:uid("t"), label:label, color:String(r["Color"]||"").trim()||SWATCH[s.tags.length%SWATCH.length]};
+    s.tags.push(t); tagIndex[label.toLowerCase()]=t;
+  });
+  function tagsToIds(str){
+    return String(str||"").split(",").map(function(x){return x.trim();}).filter(Boolean)
+      .map(function(l){ var t=tagIndex[l.toLowerCase()]; return t?t.id:null; }).filter(Boolean);
+  }
+
+  yearRows.forEach(function(r){
+    var y=String(r["Year"]||"").trim(); if(!y) return;
+    s.years[y]={monthStart:sheetMonIdx(r["Month Start"]), monthEnd:sheetMonIdx(r["Month End"]),
+      availableEng:toNum(r["Eng Available"],0), availableDesign:toNum(r["Design Available"],0), categories:[]};
+    s.yearOrder.push(y);
+  });
+
+  var catIndex={};
+  catRows.forEach(function(r){
+    var y=String(r["Year"]||"").trim(), name=String(r["Category"]||"").trim();
+    if(!y || !name || !s.years[y]) return;
+    var c={id:uid("c"), name:name, color:String(r["Color"]||"").trim()||SWATCH[s.years[y].categories.length%SWATCH.length],
+      defaultPmId: findPersonId(r["Default PM"]), designPool: toNum(r["Design Pool"],0),
+      teams:[{id:uid("tm"), name:name, engPool: toNum(r["Eng Pool"],0)}], workstreams:[]};
+    s.years[y].categories.push(c);
+    catIndex[y+"|"+name.toLowerCase()]=c;
+  });
+
+  var wsIndex={};
+  wsRows.forEach(function(r){
+    var y=String(r["Year"]||"").trim(), catName=String(r["Category"]||"").trim(), name=String(r["Workstream"]||"").trim();
+    if(!y || !name) return;
+    var c=catIndex[y+"|"+catName.toLowerCase()]; if(!c) return;
+    var pmCell=String(r["PM"]||"").trim();
+    var pmMode = pmCell ? "explicit" : "inherit";
+    var pmId = (pmCell && pmCell.toLowerCase()!=="none") ? findPersonId(pmCell) : null;
+    var w={id:uid("w"), teamId:c.teams[0].id, name:name, tagIds: tagsToIds(r["Tags"]),
+      startMonth: sheetMonIdx(r["Start Month"]), endMonth: sheetMonIdx(r["End Month"]),
+      pmMode:pmMode, pmId:pmId,
+      engNamed: namesToIds(r["Eng Named"]), engUnnamed: toNum(r["Eng Unnamed"],0),
+      designNamed: namesToIds(r["Design Named"]), designUnnamed: toNum(r["Design Unnamed"],0),
+      milestones:[], notes:String(r["Notes"]||"")};
+    c.workstreams.push(w);
+    wsIndex[y+"|"+name.toLowerCase()]=w;
+  });
+
+  msRows.forEach(function(r){
+    var y=String(r["Year"]||"").trim(), wsName=String(r["Workstream"]||"").trim();
+    var w=wsIndex[y+"|"+wsName.toLowerCase()]; if(!w) return;
+    var status=String(r["Status"]||"planned").trim().toLowerCase();
+    var pos=String(r["Position"]||"mid").trim().toLowerCase();
+    w.milestones.push({id:uid("m"), month:sheetMonIdx(r["Month"]), pos:(POSF[pos]?pos:"mid"),
+      text:String(r["Text"]||"").trim(), status:(status==="done"||status==="risk")?status:"planned"});
+  });
+
+  if(!s.yearOrder.length) throw new Error("The Years tab has no rows — nothing to load.");
+  return s;
+}
+
+function loadFromSheet(){
+  var prefs=sheetPrefs();
+  if(!prefs.id){ toast("Enter a Google Sheet ID first"); return; }
+  if(!gToken || Date.now()>gTokenExp){
+    var tc=ensureTokenClient();
+    if(!tc){ toast("Google sign-in library hasn't loaded yet"); return; }
+    tc.requestAccessToken({prompt:""});
+    return; /* callback re-invokes loadFromSheet() once a token is obtained */
+  }
+  var ranges = SHEET_TABS.map(function(t){ return "ranges="+encodeURIComponent(t); }).join("&");
+  var url="https://sheets.googleapis.com/v4/spreadsheets/"+encodeURIComponent(prefs.id)+"/values:batchGet?"+ranges+"&majorDimension=ROWS";
+  toast("Loading from Google Sheet…");
+  fetch(url,{headers:{Authorization:"Bearer "+gToken}}).then(function(r){
+    if(r.status===401){ gToken=null; throw new Error("Your Google sign-in expired. Click Sign in again."); }
+    if(r.status===403) throw new Error("Your Google account doesn't have access to that Sheet.");
+    if(r.status===404) throw new Error("Sheet not found. Check the Sheet ID.");
+    if(!r.ok) throw new Error("Google Sheets error ("+r.status+")");
+    return r.json();
+  }).then(function(data){
+    var tabs={};
+    (data.valueRanges||[]).forEach(function(vr,i){ tabs[SHEET_TABS[i]]=vr.values||[]; });
+    var built=buildStateFromSheetTabs(tabs);
+    mutate(function(){ st=built; });
+    lastSheetSync=new Date();
+    toast("Loaded from Google Sheet"+(gEmail?(" as "+gEmail):""));
+  }).catch(function(e){
+    toast(e.message||"Could not load the Sheet");
+  });
+}
+
+function download(name,text,mime){
+  try{
+    var b=new Blob([text],{type:mime||"application/json"});
+    var u=URL.createObjectURL(b), a=document.createElement("a");
+    a.href=u; a.download=name; document.body.appendChild(a); a.click();
+    setTimeout(function(){ try{ URL.revokeObjectURL(u); }catch(e){} try{ a.remove(); }catch(e){} },1500);
+    return true;
+  }catch(e){
+    try{
+      var a2=document.createElement("a");
+      a2.href="data:"+(mime||"application/json")+";charset=utf-8,"+encodeURIComponent(text);
+      a2.download=name; document.body.appendChild(a2); a2.click(); a2.remove();
+      return true;
+    }catch(e2){ return false; }
+  }
+}
+function stamp(){
+  var d=new Date(), p=function(n){ return (n<10?"0":"")+n; };
+  return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"-"+p(d.getHours())+p(d.getMinutes());
+}
+function markExported(){ var m=readMeta(); m.lastExportAt=Date.now(); writeMeta(m); ui.dirtyExport=false; renderStatus(); renderBanners(); }
+function exportJson(){
+  var payload=clone(st); payload.exportedAt=new Date().toISOString();
+  if(download("workstream-plan-"+stamp()+".json", JSON.stringify(payload,null,2))){ markExported(); toast("Exported JSON"); }
+  else toast("Download blocked. Use Copy JSON instead.");
+}
+function saveHtml(){
+  var json=JSON.stringify(st,null,2).replace(/</g,"\\u003c");
+  var open='<script id="seed" type="application/json">', close="<\/script>";
+  var a=PRISTINE.indexOf(open);
+  if(a<0){ toast("Could not find the data block"); return; }
+  var b=PRISTINE.indexOf(close,a);
+  var out=PRISTINE.slice(0,a+open.length)+"\n"+json+"\n"+PRISTINE.slice(b);
+  if(download("workstream-planner-"+stamp()+".html", out, "text/html")){ markExported(); toast("Saved a self-contained HTML copy"); }
+  else toast("Download blocked. Use Export JSON instead.");
+}
+
+function recovery(msg,raw){
+  document.body.innerHTML='<div class="rec"><h2 style="margin:0 0 6px">Could not open your saved plan</h2>'
+    +'<p style="color:var(--t2)">'+esc(msg)+'</p>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0">'
+    +'<button class="tbtn" id="rDl">Download this raw data</button>'
+    +'<button class="tbtn" id="rSnap">Try the last autosave</button>'
+    +'<button class="tbtn danger" id="rSeed">Start from the starter plan</button></div>'
+    +'<textarea id="rRaw" spellcheck="false">'+esc(raw||"")+'</textarea>'
+    +'<p style="color:var(--t3);font-size:12px">You can paste corrected JSON above and press the button below.</p>'
+    +'<button class="tbtn" id="rLoad">Load what is in the box</button></div>';
+  el("rDl").onclick=function(){ download("recovered-"+stamp()+".json", el("rRaw").value); };
+  el("rSeed").onclick=function(){ S.del(K.state); location.hash=""; location.reload(); };
+  el("rSnap").onclick=function(){
+    var m=readMeta(), tried=0;
+    for(var i=0;i<10;i++){
+      var ix=(((m.snapIx||0)-i)+10)%10, v=S.get(K.snap+ix);
+      if(v){ tried++; try{ JSON.parse(v); S.set(K.state,v); location.hash=""; location.reload(); return; }catch(e){} }
+    }
+    var g=S.get(K.good);
+    if(g){ S.set(K.state,g); location.hash=""; location.reload(); return; }
+    alert("No usable autosave found.");
+  };
+  el("rLoad").onclick=function(){
+    try{ JSON.parse(el("rRaw").value); S.set(K.state, el("rRaw").value); location.hash=""; location.reload(); }
+    catch(e){ alert("That is not valid JSON: "+e.message); }
+  };
+}
+
+/* ---------------- events ---------------- */
+document.addEventListener("click", function(ev){
+  var t=ev.target.closest ? ev.target.closest("[data-tab],[data-act],[data-open],[data-bar],[data-tagtoggle],[data-engtoggle],[data-destoggle],[data-prole],[data-tcol],[data-ccol],[data-delperson],[data-deltag],[data-delcat],[data-delteam],[data-addteam],[data-addws],[data-addcat],[data-cmove],[data-copyyear],[data-copyws],[data-delyear]") : null;
+  if(!t) return;
+  var d=t.dataset;
+
+  if(d.tab){ ui.tab=d.tab; if(d.tab!=="admin") ui.year=d.tab; renderAll(); return; }
+  if(d.bar){ ui.selWs=d.bar; renderAll(); return; }
+  if(d.open){ ui.selWs=d.open; var f=findWs(d.open); if(f){ ui.tab=f.y; ui.year=f.y; } renderAll(); return; }
+
+  if(d.tagtoggle){ mutate(function(){ var w=findWs(ui.selWs).w; var i=w.tagIds.indexOf(d.tagtoggle); if(i>=0) w.tagIds.splice(i,1); else w.tagIds.push(d.tagtoggle); }); return; }
+  if(d.engtoggle){ mutate(function(){ var w=findWs(ui.selWs).w; var i=w.engNamed.indexOf(d.engtoggle); if(i>=0) w.engNamed.splice(i,1); else w.engNamed.push(d.engtoggle); }); return; }
+  if(d.destoggle){ mutate(function(){ var w=findWs(ui.selWs).w; var i=w.designNamed.indexOf(d.destoggle); if(i>=0) w.designNamed.splice(i,1); else w.designNamed.push(d.destoggle); }); return; }
+  if(d.prole){ mutate(function(){ var p=st.people[toInt(d.pi,0)]; var i=p.roles.indexOf(d.prole); if(i>=0){ if(p.roles.length>1) p.roles.splice(i,1); } else p.roles.push(d.prole); }); return; }
+  if(d.tcol){ mutate(function(){ st.tags[toInt(d.ti,0)].color=d.tcol; }); return; }
+  if(d.ccol){ mutate(function(){ st.years[d.y].categories[toInt(d.ci,0)].color=d.ccol; }); return; }
+
+  if(d.delperson){
+    var used=0;
+    st.yearOrder.forEach(function(y){ st.years[y].categories.forEach(function(c){
+      if(c.defaultPmId===d.delperson) used++;
+      c.workstreams.forEach(function(w){ if(w.pmId===d.delperson) used++; if(w.engNamed.indexOf(d.delperson)>=0) used++; if(w.designNamed.indexOf(d.delperson)>=0) used++; });
+    });});
+    if(used && !confirm("This person is used in "+used+" place(s). Remove anyway? Those slots will become empty.")) return;
+    mutate(function(){ st.people=st.people.filter(function(p){ return p.id!==d.delperson; }); });
+    toast("Person removed",true); return;
+  }
+  if(d.deltag){ mutate(function(){ st.tags=st.tags.filter(function(x){ return x.id!==d.deltag; }); }); toast("Tag removed",true); return; }
+  if(d.delcat){
+    var c0=st.years[d.y].categories.filter(function(c){return c.id===d.delcat;})[0];
+    if(c0 && c0.workstreams.length && !confirm('"'+c0.name+'" has '+c0.workstreams.length+" workstream(s). Delete all of it?")) return;
+    mutate(function(){ st.years[d.y].categories=st.years[d.y].categories.filter(function(c){ return c.id!==d.delcat; }); });
+    toast("Category removed",true); return;
+  }
+  if(d.delteam){
+    mutate(function(){
+      var c=st.years[d.y].categories[toInt(d.ci,0)];
+      if(c.teams.length<2) return;
+      var keep=c.teams.filter(function(t){ return t.id!==d.delteam; })[0];
+      c.workstreams.forEach(function(w){ if(w.teamId===d.delteam) w.teamId=keep.id; });
+      c.teams=c.teams.filter(function(t){ return t.id!==d.delteam; });
+    });
+    toast("Team removed, its workstreams moved",true); return;
+  }
+  if(d.addteam){ mutate(function(){ var c=st.years[d.y].categories[toInt(d.ci,0)]; c.teams.push({id:uid("tm"),name:"Team "+(c.teams.length+1),engPool:0}); }); return; }
+  if(d.addws){ var nw=null; mutate(function(){ nw=addWs(d.y,toInt(d.ci,0)); }); if(nw){ ui.selWs=nw.id; ui.tab=d.y; ui.year=d.y; renderAll(); } return; }
+  if(d.addcat){ mutate(function(){ var Yr=st.years[d.addcat]; Yr.categories.push({id:uid("c"),name:"New category",color:SWATCH[Yr.categories.length%SWATCH.length],defaultPmId:null,designPool:0,teams:[{id:uid("tm"),name:"Team",engPool:0}],workstreams:[]}); }); return; }
+  if(d.cmove){
+    mutate(function(){
+      var arr=st.years[d.y].categories, i=toInt(d.ci,0), j=i+toInt(d.cmove,0);
+      if(j<0||j>=arr.length) return;
+      var x=arr[i]; arr[i]=arr[j]; arr[j]=x;
+    });
+    return;
+  }
+  if(d.copyyear){
+    var parts=d.copyyear.split(">");
+    if(!confirm("Replace everything in "+parts[1]+" with a copy of "+parts[0]+"?")) return;
+    mutate(function(){ cloneYearInto(parts[0],parts[1]); });
+    toast("Copied "+parts[0]+" into "+parts[1],true); return;
+  }
+  if(d.copyws){
+    var f4=findWs(ui.selWs); if(!f4) return;
+    var destY=d.copyws, destYr=st.years[destY];
+    if(!destYr) return;
+    mutate(function(){
+      var destCat=destYr.categories.filter(function(c){ return c.name.toLowerCase()===f4.c.name.toLowerCase(); })[0];
+      if(!destCat){
+        destCat={id:uid("c"),name:f4.c.name,color:f4.c.color,defaultPmId:f4.c.defaultPmId,designPool:f4.c.designPool,teams:[{id:uid("tm"),name:"Team",engPool:0}],workstreams:[]};
+        destYr.categories.push(destCat);
+      }
+      var copy=clone(f4.w);
+      copy.id=uid("w");
+      copy.teamId=destCat.teams[0].id;
+      copy.milestones.forEach(function(m){ m.id=uid("m"); });
+      copy.startMonth=clamp(copy.startMonth,destYr.monthStart,destYr.monthEnd);
+      copy.endMonth=clamp(copy.endMonth,copy.startMonth,destYr.monthEnd);
+      destCat.workstreams.push(copy);
+    });
+    toast("Copied to "+destY,true); return;
+  }
+  if(d.delyear){
+    if(!confirm("Remove year "+d.delyear+" and everything in it?")) return;
+    mutate(function(){ delete st.years[d.delyear]; st.yearOrder=st.yearOrder.filter(function(y){ return y!==d.delyear; }); });
+    if(ui.tab===d.delyear){ ui.tab=st.yearOrder[0]; ui.year=ui.tab; }
+    renderAll(); toast("Year removed",true); return;
+  }
+
+  switch(d.act){
+    case "dismissSeed": usedSeed=false; renderBanners(); break;
+    case "sheetToggle":
+      var sp0=sheetPrefs();
+      if(!sp0.on){
+        if(!sp0.id){ toast("Enter a Sheet ID first"); break; }
+        if(!confirm("Turn on Google Sheet mode? This replaces your current plan with data loaded from the Sheet.")) break;
+        setSheetPrefs(true, sp0.id);
+        renderAll();
+        loadFromSheet();
+      } else {
+        setSheetPrefs(false, sp0.id);
+        renderAll();
+        toast("Google Sheet mode off. Your local plan is unchanged.");
+      }
+      break;
+    case "sheetSignin": if(gToken) googleSignOut(); else googleSignIn(); break;
+    case "sheetRefresh": loadFromSheet(); break;
+    case "addPerson": mutate(function(){ st.people.push({id:uid("p"),name:"",roles:["eng"],archived:false}); }); break;
+    case "addTag": mutate(function(){ st.tags.push({id:uid("t"),label:"New tag",color:SWATCH[st.tags.length%SWATCH.length]}); }); break;
+    case "addYear":
+      var yr=prompt("Year to add (e.g. 2028)");
+      if(!yr||!/^\d{4}$/.test(yr.trim())) return;
+      yr=yr.trim();
+      if(st.years[yr]){ toast(yr+" already exists"); return; }
+      mutate(function(){
+        st.years[yr]={monthStart:0,monthEnd:11,availableEng:0,availableDesign:0,categories:[]};
+        st.yearOrder.push(yr); st.yearOrder.sort();
+      });
+      break;
+    case "quickAdd":
+      var box=el("qadd"), yy=el("qaddYear").value, made=0;
+      mutate(function(){ made=parseQuick(box.value,yy); });
+      toast(made?("Added "+made+" workstream"+(made>1?"s":"")):"Nothing parsed. Check the format.",made>0);
+      break;
+    case "dupWs":
+      var f2=findWs(ui.selWs); if(!f2) break;
+      var copy=clone(f2.w); copy.id=uid("w"); copy.name=f2.w.name+" (copy)";
+      copy.milestones.forEach(function(m){ m.id=uid("m"); });
+      mutate(function(){ f2.c.workstreams.push(copy); });
+      ui.selWs=copy.id; renderAll(); break;
+    case "delWs":
+      var f3=findWs(ui.selWs); if(!f3) break;
+      mutate(function(){ f3.c.workstreams=f3.c.workstreams.filter(function(x){ return x.id!==ui.selWs; }); });
+      ui.selWs=null; renderAll(); toast("Workstream deleted",true); break;
+    case "exportJson": exportJson(); break;
+    case "saveHtml": saveHtml(); break;
+    case "copyJson":
+      var txt=JSON.stringify(st,null,2);
+      if(navigator.clipboard) navigator.clipboard.writeText(txt).then(function(){ markExported(); toast("JSON copied to clipboard"); },function(){ toast("Copy failed"); });
+      else toast("Clipboard unavailable");
+      break;
+    case "importJson": el("fileIn").click(); break;
+    case "restoreSnap":
+      var m2=readMeta(), opts=[];
+      for(var i2=0;i2<10;i2++){ var ix2=(((m2.snapIx||0)-i2)+10)%10; if(S.get(K.snap+ix2)) opts.push(ix2); }
+      if(!opts.length){ toast("No autosaves stored yet"); break; }
+      if(!confirm("Restore the most recent autosave? Your current view will be replaced. You can undo this.")) break;
+      mutate(function(){ var v=JSON.parse(S.get(K.snap+opts[0])); st=migrate(v); repair(st); });
+      renderAll(); toast("Autosave restored",true); break;
+    case "reset":
+      var ans=prompt('This deletes your plan and loads the starter data. Type RESET to confirm.');
+      if(ans!=="RESET") return;
+      exportJson();
+      mutate(function(){ st=migrate(seed()); repair(st); });
+      renderAll(); toast("Reset to starter plan",true); break;
+  }
+});
+
+/* file import */
+document.addEventListener("change", function(ev){
+  if(ev.target.id!=="fileIn") return;
+  var file=ev.target.files&&ev.target.files[0]; if(!file) return;
+  var r=new FileReader();
+  r.onload=function(){
+    var inc;
+    try{ inc=JSON.parse(r.result); }catch(e){ alert("That file is not valid JSON."); return; }
+    if(!inc || typeof inc!=="object" || !inc.years || !inc.people){ alert("That does not look like a plan file."); return; }
+    if(toInt(inc.schemaVersion,1)>SCHEMA){ alert("That file was made by a newer version of this planner. Get the updated HTML file."); return; }
+    function count(s){ var ws=0,ms=0; Object.keys(s.years||{}).forEach(function(y){ (s.years[y].categories||[]).forEach(function(c){ (c.workstreams||[]).forEach(function(w){ ws++; ms+=(w.milestones||[]).length; }); }); }); return ws+" workstreams / "+ms+" milestones"; }
+    if(!confirm("Replace your current plan ("+count(st)+") with the imported one ("+count(inc)+")?")) return;
+    mutate(function(){ st=migrate(inc); repair(st); if(st.yearOrder.indexOf(ui.year)<0){ ui.year=st.yearOrder[0]; ui.tab=ui.year; } });
+    ui.selWs=null; renderAll(); toast("Plan imported",true);
+  };
+  r.readAsText(file);
+  ev.target.value="";
+});
+
+/* field commits: change/blur only, never on input */
+document.addEventListener("change", function(ev){
+  var t=ev.target, d=t.dataset||{};
+  if(t.id==="wsSearch"||t.id==="qadd"||t.id==="fileIn"||t.id==="qaddYear") return;
+
+  if(d.sheetf==="id"){ setSheetPrefs(sheetPrefs().on, t.value.trim()); return; }
+  if(d.f){
+    var f=findWs(ui.selWs); if(!f) return;
+    var w=f.w, k=d.f, v=t.value;
+    mutate(function(){
+      if(k==="name") w.name=v;
+      else if(k==="startMonth"){ w.startMonth=toInt(v,w.startMonth); if(w.endMonth<w.startMonth) w.endMonth=w.startMonth; }
+      else if(k==="endMonth"){ w.endMonth=toInt(v,w.endMonth); if(w.endMonth<w.startMonth) w.startMonth=w.endMonth; }
+      else if(k==="teamId") w.teamId=v;
+      else if(k==="pm"){ if(v==="__inherit"){ w.pmMode="inherit"; w.pmId=null; } else if(v==="__none"){ w.pmMode="explicit"; w.pmId=null; } else { w.pmMode="explicit"; w.pmId=v; } }
+      else if(k==="engUnnamed") w.engUnnamed=Math.max(0,toNum(v,0));
+      else if(k==="designUnnamed") w.designUnnamed=Math.max(0,toNum(v,0));
+      else if(k==="msbulk") w.milestones=textToMs(v,w.milestones);
+      else if(k==="notes") w.notes=v;
+    });
+    return;
+  }
+  if(d.pf){ mutate(function(){ st.people[toInt(d.pi,0)][d.pf]=t.value; }); return; }
+  if(d.tf){ mutate(function(){ st.tags[toInt(d.ti,0)][d.tf]=t.value; }); return; }
+  if(d.yf){
+    mutate(function(){
+      var Yr=st.years[d.y];
+      if(d.yf==="monthStart"){ Yr.monthStart=toInt(t.value,0); if(Yr.monthEnd<Yr.monthStart) Yr.monthEnd=Yr.monthStart; }
+      else if(d.yf==="monthEnd"){ Yr.monthEnd=toInt(t.value,11); if(Yr.monthEnd<Yr.monthStart) Yr.monthStart=Yr.monthEnd; }
+      else Yr[d.yf]=Math.max(0,toNum(t.value,0));
+    });
+    return;
+  }
+  if(d.cf){ mutate(function(){ st.years[d.y].categories[toInt(d.ci,0)][d.cf]=(d.cf==="defaultPmId"?(t.value||null):t.value); }); return; }
+  if(d.tmf){ mutate(function(){ st.years[d.y].categories[toInt(d.ci,0)].teams[toInt(d.ti2,0)][d.tmf]=Math.max(0,toNum(t.value,0)); }); return; }
+});
+
+/* search: live, but re-render admin only */
+document.addEventListener("input", function(ev){
+  if(ev.target.id!=="wsSearch") return;
+  ui.search=ev.target.value;
+  var v=document.querySelector('.view[data-v="admin"]');
+  var caret=ev.target.selectionStart;
+  if(v){ v.innerHTML=adminHTML(); var s2=el("wsSearch"); if(s2){ s2.focus(); try{ s2.setSelectionRange(caret,caret); }catch(e){} } }
+});
+
+/* drag to move / resize bars */
+(function(){
+  var drag=null;
+  document.addEventListener("pointerdown", function(ev){
+    var bar=ev.target.closest?ev.target.closest(".bar"):null;
+    if(!bar) return;
+    var f=findWs(bar.dataset.bar); if(!f) return;
+    var cells=bar.closest(".cells");
+    var n=months(f.y).length, cw=cells.getBoundingClientRect().width/n;
+    var mode = ev.target.classList.contains("grabL")?"L":(ev.target.classList.contains("grabR")?"R":"M");
+    drag={f:f,mode:mode,x0:ev.clientX,cw:cw,s0:f.w.startMonth,e0:f.w.endMonth,moved:false,bar:bar};
+    bar.classList.add("drag");
+    bar.setPointerCapture&&bar.setPointerCapture(ev.pointerId);
+    ev.preventDefault();
+  });
+  document.addEventListener("pointermove", function(ev){
+    if(!drag) return;
+    var dx=ev.clientX-drag.x0, step=Math.round(dx/drag.cw);
+    if(Math.abs(dx)>3) drag.moved=true;
+    var Yr=st.years[drag.f.y], w=drag.f.w;
+    var s=drag.s0, e=drag.e0;
+    if(drag.mode==="M"){
+      var span=drag.e0-drag.s0;
+      if(Yr.monthEnd-span < Yr.monthStart) return;   /* longer than the visible range, nowhere to move */
+      s=clamp(drag.s0+step,Yr.monthStart,Yr.monthEnd-span);
+      e=s+span;
+    } else if(drag.mode==="L"){
+      s=clamp(drag.s0+step,Yr.monthStart,drag.e0);
+      e=drag.e0;
+    } else {
+      e=clamp(drag.e0+step,drag.s0,Yr.monthEnd);
+      s=drag.s0;
+    }
+    var n=months(drag.f.y).length;
+    drag.bar.style.left=(((s-Yr.monthStart)/n)*100)+"%";
+    drag.bar.style.width=(((e-s+1)/n)*100)+"%";
+    drag.ns=s; drag.ne=e;
+  });
+  document.addEventListener("pointerup", function(){
+    if(!drag) return;
+    var d=drag; drag=null;
+    d.bar.classList.remove("drag");
+    if(!d.moved || d.ns==null || (d.ns===d.s0 && d.ne===d.e0)){
+      ui.selWs=d.f.w.id; renderAll(); return;
+    }
+    var shift = d.mode==="M" ? (d.ns-d.s0) : 0;
+    mutate(function(){
+      var w=d.f.w;
+      w.startMonth=d.ns; w.endMonth=d.ne;
+      if(shift) w.milestones.forEach(function(m){ m.month=clamp(m.month+shift,0,11); });
+    });
+    ui.selWs=d.f.w.id; renderAll();
+    toast(d.mode==="M"?"Moved to "+MON[d.ns]+"–"+MON[d.ne]:"Resized to "+MON[d.ns]+"–"+MON[d.ne],true);
+  });
+})();
+
+/* keyboard */
+document.addEventListener("keydown", function(ev){
+  var tag=(ev.target.tagName||"").toLowerCase();
+  var typing = tag==="input"||tag==="textarea"||tag==="select";
+  if((ev.metaKey||ev.ctrlKey) && ev.key.toLowerCase()==="z"){
+    if(typing && !ev.shiftKey) return;
+    ev.preventDefault(); if(ev.shiftKey) redo(); else undo(); return;
+  }
+  if(ev.key==="Escape" && ui.selWs){ ui.selWs=null; renderAll(); }
+});
+
+el("inspX").onclick=function(){ ui.selWs=null; renderAll(); };
+document.addEventListener("mousedown", function(ev){
+  if(!ui.selWs) return;
+  if(el("insp").contains(ev.target)) return;
+  ui.selWs=null; renderAll();
+});
+function currentTheme(){ return document.documentElement.getAttribute("data-theme")==="light" ? "light" : "dark"; }
+function renderThemeBtn(){ el("bTheme").textContent = currentTheme()==="light" ? "Dark mode" : "Light mode"; }
+el("bTheme").onclick=function(){
+  var next = currentTheme()==="light" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", next);
+  S.set("ewPlanner.theme", next);
+  renderThemeBtn();
+};
+renderThemeBtn();
+el("bUndo").onclick=undo;
+el("bRedo").onclick=redo;
+el("bProb").onclick=function(){ ui.tab="admin"; renderAll(); setTimeout(function(){
+  var c=Array.prototype.filter.call(document.querySelectorAll(".card h3"),function(x){return x.textContent==="Problems";})[0];
+  if(c) c.scrollIntoView({behavior:"smooth",block:"start"});
+},60); };
+el("toastB").onclick=function(){ undo(); el("toast").classList.remove("on"); };
+window.addEventListener("beforeunload", function(ev){
+  if(saveTimer){ doSave(); }
+  if(!storeOK){ ev.preventDefault(); ev.returnValue=""; }   /* only nag when nothing was saved */
+});
+
+/* ---------------- boot ---------------- */
+(function boot(){
+  if(location.hash==="#safe"){
+    recovery("Safe mode. Your saved data was not loaded.", S.get(K.state)||"");
+    return;
+  }
+  var raw=null;
+  try{
+    /* incognito / disabled storage */
+    if(!storeOK){ st=migrate(seed()); repair(st); usedSeed=true; }
+    else{
+      raw=S.get(K.state);
+      if(raw){ st=migrate(JSON.parse(raw)); }
+      else { st=migrate(seed()); usedSeed=true; }
+      repair(st);
+    }
+    ui.year=st.yearOrder[0]; ui.tab=ui.year;
+    renderAll();
+    lastSaved=raw?new Date():null;
+    renderStatus();
+    markGood();
+  }catch(e){
+    recovery(e.message||"The saved data could not be read.", raw||"");
+  }
+})();
+
+})();
+</script>
+</body>
+</html>
