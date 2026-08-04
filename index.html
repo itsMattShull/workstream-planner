@@ -321,7 +321,7 @@ var K = {state:"ewPlanner.state", good:"ewPlanner.lastGood", meta:"ewPlanner.met
    http(s) — it will not work opened as a local file. */
 var SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly https://www.googleapis.com/auth/userinfo.email";
 var SHEET_TABS = ["People","Tags","Years","Categories","Workstreams","Milestones"];
-var gToken=null, gTokenExp=0, gEmail=null, gClient=null, gClientForId=null, lastSheetSync=null;
+var gToken=null, gTokenExp=0, gEmail=null, gClient=null, gClientForId=null, lastSheetSync=null, sheetLoadInFlight=false;
 function googleClientId(){ return S.get(K.clientId)||""; }
 function setGoogleClientId(v){ S.set(K.clientId, (v||"").trim()); gClient=null; gClientForId=null; gToken=null; gTokenExp=0; gEmail=null; }
 
@@ -1431,6 +1431,8 @@ function loadFromSheet(){
     tc.requestAccessToken({prompt:""});
     return; /* callback re-invokes loadFromSheet() once a token is obtained */
   }
+  if(sheetLoadInFlight) return;
+  sheetLoadInFlight=true;
   var ranges = SHEET_TABS.map(function(t){ return "ranges="+encodeURIComponent(t); }).join("&");
   var url="https://sheets.googleapis.com/v4/spreadsheets/"+encodeURIComponent(prefs.id)+"/values:batchGet?"+ranges+"&majorDimension=ROWS";
   toast("Loading from Google Sheet…");
@@ -1449,8 +1451,18 @@ function loadFromSheet(){
     toast("Loaded from Google Sheet"+(gEmail?(" as "+gEmail):""));
   }).catch(function(e){
     toast(e.message||"Could not load the Sheet");
-  });
+  }).finally(function(){ sheetLoadInFlight=false; });
 }
+
+/* refresh from the Sheet whenever the user returns to this tab, if already signed in */
+function refreshSheetOnVisible(){
+  if(document.visibilityState!=="visible") return;
+  var sp=sheetPrefs();
+  if(!sp.on || !sp.id) return;
+  if(!gToken || Date.now()>gTokenExp) return; /* don't force a sign-in popup just from switching tabs */
+  loadFromSheet();
+}
+document.addEventListener("visibilitychange", refreshSheetOnVisible);
 
 function download(name,text,mime){
   try{
