@@ -346,7 +346,7 @@ function toInt(v,f){ var n=parseInt(v,10); return isFinite(n)?n:(f||0); }
 function clamp(n,a,b){ return n<a?a:(n>b?b:n); }
 function clone(o){ return JSON.parse(JSON.stringify(o)); }
 function el(id){ return document.getElementById(id); }
-function fmtN(n){ return (Math.round(n*10)/10).toString(); }
+function fmtN(n){ return (Math.round(n*100)/100).toString(); }
 
 /* ---------------- state ---------------- */
 var st=null, ui={year:null, tab:null, selWs:null, search:"", dirtyExport:false, tour:null, modal:null};
@@ -733,7 +733,7 @@ function renderModal(){
           return '<option value="'+p.id+'"'+(m.pmId===p.id?' selected':'')+'>'+esc(pname(p.id))+'</option>'; }).join("")
       +'</select><div style="margin-top:6px"><button class="tsk" data-modact="addPerson">+ New person</button></div>'
       +(!m.pmId?'<div class="hint bad">Without a PM, this category will show a "no product manager" reminder until you set one.</div>':'')+'</div>';
-    h+='<div class="fld"><label>Engineering pool</label><input type="number" step="0.5" min="0" data-modf="engPool" value="'+m.engPool+'">'
+    h+='<div class="fld"><label>Engineering pool</label><input type="number" step="0.01" min="0" data-modf="engPool" value="'+m.engPool+'">'
       +'<div class="hint">How many engineers this category has to work with — workstreams inside it are checked against this.</div></div>';
     h+='<div class="foot"><span></span><div class="r"><button class="ib" data-modact="cancel">Cancel</button><button class="ib" data-modact="submitAddCategory">Create category</button></div></div>';
   } else if(m.type==="editCategory"){
@@ -754,7 +754,7 @@ function renderModal(){
     c.teams.forEach(function(t,ti){
       h+='<div style="display:flex;gap:8px;align-items:center;margin-bottom:'+(ti<c.teams.length-1?'6px':'0')+'">'
         +(c.teams.length>1?'<span class="hint" style="flex:0 0 auto">'+esc(t.name)+'</span>':'')
-        +'<input type="number" step="0.5" min="0" style="flex:1" data-tmf="engPool" data-y="'+m.y+'" data-ci="'+m.ci+'" data-ti2="'+ti+'" value="'+toNum(t.engPool,0)+'">'
+        +'<input type="number" step="0.01" min="0" style="flex:1" data-tmf="engPool" data-y="'+m.y+'" data-ci="'+m.ci+'" data-ti2="'+ti+'" value="'+toNum(t.engPool,0)+'">'
         +'</div>';
     });
     h+='</div>';
@@ -972,7 +972,7 @@ function renderInspector(){
     h+='<button class="pick'+(on?' on':'')+'" data-engtoggle="'+p.id+'">'+esc(pname(p.id))+'</button>';
   });
   h+='</div></div>';
-  h+='<div class="fld"><label>Additional unnamed engineers</label><input type="number" step="0.5" min="0" data-f="engUnnamed" value="'+w.engUnnamed+'">'
+  h+='<div class="fld"><label>Additional unnamed engineers</label><input type="number" step="0.01" min="0" data-f="engUnnamed" value="'+w.engUnnamed+'">'
     +'<div class="calc">'+(w.engNamed.length?esc(w.engNamed.map(pname).join(", "))+" + ":"")+fmtN(w.engUnnamed)+' unnamed = <b>'+fmtN(effEng(w))+' eng</b></div></div>';
 
   h+='<div class="sec">Design</div>';
@@ -984,7 +984,7 @@ function renderInspector(){
     h+='<button class="pick'+(on?' on':'')+'" data-destoggle="'+p.id+'">'+esc(pname(p.id))+'</button>';
   });
   h+='</div></div>';
-  h+='<div class="fld"><label>Additional unnamed designers</label><input type="number" step="0.5" min="0" data-f="designUnnamed" value="'+w.designUnnamed+'">'
+  h+='<div class="fld"><label>Additional unnamed designers</label><input type="number" step="0.01" min="0" data-f="designUnnamed" value="'+w.designUnnamed+'">'
     +'<div class="calc">'+fmtN(effDes(w))+' design'+(effDes(w)===0?' · hidden on the board':'')+'</div></div>';
 
   h+='<div class="sec">Milestones<span class="spacer"></span><span class="hint" style="margin:0">one per line</span></div>';
@@ -1106,8 +1106,8 @@ function adminHTML(){
     h+='<div class="item" style="align-items:flex-start"><div class="grow"><b>'+esc(y)+'</b></div>'
       +'<label class="cs" style="margin:0">from</label><select data-yf="monthStart" data-y="'+y+'">'+monthOpts(Yr.monthStart)+'</select>'
       +'<label class="cs" style="margin:0">to</label><select data-yf="monthEnd" data-y="'+y+'">'+monthOpts(Yr.monthEnd)+'</select>'
-      +'<label class="cs" style="margin:0">eng avail</label><input type="number" step="1" min="0" data-yf="availableEng" data-y="'+y+'" value="'+toNum(Yr.availableEng,0)+'">'
-      +'<label class="cs" style="margin:0">design avail</label><input type="number" step="0.5" min="0" data-yf="availableDesign" data-y="'+y+'" value="'+toNum(Yr.availableDesign,0)+'">'
+      +'<label class="cs" style="margin:0">eng avail</label><input type="number" step="0.01" min="0" data-yf="availableEng" data-y="'+y+'" value="'+toNum(Yr.availableEng,0)+'">'
+      +'<label class="cs" style="margin:0">design avail</label><input type="number" step="0.01" min="0" data-yf="availableDesign" data-y="'+y+'" value="'+toNum(Yr.availableDesign,0)+'">'
       +(st.yearOrder.length>1?'<button class="ib del" data-delyear="'+y+'">Remove</button>':'')
       +'</div>';
   });
@@ -1141,7 +1141,7 @@ function adminHTML(){
         +'</select>';
       c.teams.forEach(function(t,ti){
         h+='<label class="cs" style="margin:0">'+(c.teams.length>1?esc(t.name):"eng pool")+'</label>'
-          +'<input type="number" step="0.5" min="0" data-tmf="engPool" data-y="'+y+'" data-ci="'+ci+'" data-ti2="'+ti+'" value="'+toNum(t.engPool,0)+'">';
+          +'<input type="number" step="0.01" min="0" data-tmf="engPool" data-y="'+y+'" data-ci="'+ci+'" data-ti2="'+ti+'" value="'+toNum(t.engPool,0)+'">';
         if(c.teams.length>1) h+='<button class="ib del" data-delteam="'+t.id+'" data-y="'+y+'" data-ci="'+ci+'">&times;</button>';
       });
       h+='<button class="ib" data-addteam="1" data-y="'+y+'" data-ci="'+ci+'">+ team</button>';
