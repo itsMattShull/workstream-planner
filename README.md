@@ -17,7 +17,9 @@ This repo is served at `https://itsmattshull.github.io/workstream-planner/` once
    - Application type: **Web application**
    - Authorized JavaScript origins: `https://itsmattshull.github.io`
    - Save, then copy the generated Client ID (ends in `.apps.googleusercontent.com`).
-5. Open `index.html`, find `var GOOGLE_CLIENT_ID = "YOUR_CLIENT_ID.apps.googleusercontent.com";` near the top of the `<script>` block, and replace it with your real Client ID.
+5. In the app's **Admin** tab, paste that Client ID into the "Google Client ID" field under the Google Sheet card.
+
+The Client ID is never stored in `index.html` or the repo — it's kept only in each visitor's own browser `localStorage`, entered once via the Admin tab. That means anyone can deploy this same file and use their own Google Cloud OAuth client without touching the code, and different people can each connect their own Sheet.
 
 ### 3. Filling in a plan via Google Sheets
 
@@ -27,6 +29,6 @@ Use `workstream-planner-template.xlsx` as a starting point:
 2. In Google Sheets: **File > Import > Upload**, select the file, choose "Insert new sheet(s)".
 3. Delete the "Start Here" tab from the resulting Sheet (the app doesn't read it) and share the Sheet with anyone who needs access.
 4. Copy the Sheet ID from its URL (`docs.google.com/spreadsheets/d/THIS-PART/edit`).
-5. In the app's **Admin** tab, paste the Sheet ID under "Google Sheet", click **Sign in with Google**, then **Use Google Sheet**.
+5. In the app's **Admin** tab, enter your Client ID (step 2 above), paste the Sheet ID under "Google Sheet", click **Sign in with Google**, then **Use Google Sheet**.
 
 Google Sheet mode is read-only: edits made in the app are never written back to the Sheet.

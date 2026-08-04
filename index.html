@@ -279,18 +279,22 @@ var POSF = {early:0.18, mid:0.5, late:0.84};
 var SCHEMA = 2;
 var K = {state:"ewPlanner.state", good:"ewPlanner.lastGood", meta:"ewPlanner.meta",
          snap:"ewPlanner.snap.", pre:"ewPlanner.backup.preV",
-         sheetOn:"ewPlanner.sheet.on", sheetId:"ewPlanner.sheet.id"};
+         sheetOn:"ewPlanner.sheet.on", sheetId:"ewPlanner.sheet.id", clientId:"ewPlanner.google.clientId"};
 
 /* ---------------- Google Sheet data source ----------------
-   Set GOOGLE_CLIENT_ID to a Web-application OAuth 2.0 Client ID from
+   The OAuth Client ID is entered in the Admin tab and stored only in this
+   browser's localStorage — never hardcoded here — so anyone deploying this
+   page can use their own Google Cloud OAuth client without editing the file.
+   It must be a Web-application Client ID from
    https://console.cloud.google.com/apis/credentials, with this page's
    origin (e.g. https://yourname.github.io) added under "Authorized
    JavaScript origins". Sign-in only works when this page is served over
    http(s) — it will not work opened as a local file. */
-var GOOGLE_CLIENT_ID = "YOUR_CLIENT_ID.apps.googleusercontent.com";
 var SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly https://www.googleapis.com/auth/userinfo.email";
 var SHEET_TABS = ["People","Tags","Years","Categories","Workstreams","Milestones"];
-var gToken=null, gTokenExp=0, gEmail=null, gClient=null, lastSheetSync=null;
+var gToken=null, gTokenExp=0, gEmail=null, gClient=null, gClientForId=null, lastSheetSync=null;
+function googleClientId(){ return S.get(K.clientId)||""; }
+function setGoogleClientId(v){ S.set(K.clientId, (v||"").trim()); gClient=null; gClientForId=null; gToken=null; gTokenExp=0; gEmail=null; }
 
 /* ---------------- storage shim (never throws) ---------------- */
 var mem = {}, storeOK = true;
@@ -831,6 +835,8 @@ function adminHTML(){
   /* google sheet */
   var sp=sheetPrefs();
   h+='<div class="card"><h3>Google Sheet</h3><div class="cs">Load this plan from a Google Sheet instead of editing it here. Read-only — changes made in this app are never written back to the Sheet.</div>';
+  h+='<div class="fld"><label>Google Client ID</label><input type="text" id="clientIdInput" data-sheetf="clientId" placeholder="123-abc.apps.googleusercontent.com" value="'+esc(googleClientId())+'">'
+    +'<div class="hint">From a Web-application OAuth client at <b>console.cloud.google.com/apis/credentials</b>, with this page\'s origin added under Authorized JavaScript origins. Stored only in this browser — never in the page itself, so anyone can plug in their own.</div></div>';
   h+='<div class="fld"><label>Sheet ID</label><input type="text" id="sheetIdInput" data-sheetf="id" placeholder="1AbCdEfGhIjKlmNoPQRstuVWXyz..." value="'+esc(sp.id)+'">'
     +'<div class="hint">From the Sheet\'s URL: docs.google.com/spreadsheets/d/<b>this part</b>/edit</div></div>';
   h+='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
@@ -838,8 +844,8 @@ function adminHTML(){
     +'<button class="ib" data-act="sheetSignin">'+(gToken?("Signed in"+(gEmail?(" as "+esc(gEmail)):"")+" — sign out"):"Sign in with Google")+'</button>'
     +'<button class="ib" data-act="sheetRefresh">Refresh from Sheet</button>'
     +'</div>';
-  if(!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.indexOf("YOUR_CLIENT_ID")===0)
-    h+='<div class="hint bad" style="margin-top:8px">Google sign-in isn\'t configured yet — set GOOGLE_CLIENT_ID near the top of the script.</div>';
+  if(!googleClientId())
+    h+='<div class="hint bad" style="margin-top:8px">Google sign-in isn\'t configured yet — enter a Google Client ID above.</div>';
   if(lastSheetSync) h+='<div class="hint" style="margin-top:8px">Last loaded '+esc(lastSheetSync.toLocaleString())+'</div>';
   h+='</div>';
 
@@ -1063,10 +1069,12 @@ function sheetPrefs(){ return {on: S.get(K.sheetOn)==="1", id: S.get(K.sheetId)|
 function setSheetPrefs(on,id){ S.set(K.sheetOn, on?"1":"0"); S.set(K.sheetId, id||""); }
 
 function ensureTokenClient(){
-  if(gClient) return gClient;
+  var cid=googleClientId();
+  if(!cid) return null;
+  if(gClient && gClientForId===cid) return gClient;
   if(!window.google || !google.accounts || !google.accounts.oauth2) return null;
   gClient = google.accounts.oauth2.initTokenClient({
-    client_id: GOOGLE_CLIENT_ID,
+    client_id: cid,
     scope: SHEETS_SCOPE,
     callback: function(resp){
       if(resp && resp.access_token){
@@ -1077,6 +1085,7 @@ function ensureTokenClient(){
       }
     }
   });
+  gClientForId=cid;
   return gClient;
 }
 function fetchUserEmail(){
@@ -1086,8 +1095,8 @@ function fetchUserEmail(){
     .catch(function(){ gEmail=null; });
 }
 function googleSignIn(){
-  if(!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.indexOf("YOUR_CLIENT_ID")===0){
-    toast("Google sign-in isn't configured yet — set GOOGLE_CLIENT_ID near the top of the script"); return;
+  if(!googleClientId()){
+    toast("Enter a Google Client ID first — see the Google Sheet card in Admin"); return;
   }
   var tc=ensureTokenClient();
   if(!tc){ toast("Google sign-in library hasn't loaded yet. Check your connection and try again."); return; }
@@ -1205,6 +1214,7 @@ function loadFromSheet(){
   var prefs=sheetPrefs();
   if(!prefs.id){ toast("Enter a Google Sheet ID first"); return; }
   if(!gToken || Date.now()>gTokenExp){
+    if(!googleClientId()){ toast("Enter a Google Client ID first — see the Google Sheet card in Admin"); return; }
     var tc=ensureTokenClient();
     if(!tc){ toast("Google sign-in library hasn't loaded yet"); return; }
     tc.requestAccessToken({prompt:""});
@@ -1478,6 +1488,7 @@ document.addEventListener("change", function(ev){
   if(t.id==="wsSearch"||t.id==="qadd"||t.id==="fileIn"||t.id==="qaddYear") return;
 
   if(d.sheetf==="id"){ setSheetPrefs(sheetPrefs().on, t.value.trim()); return; }
+  if(d.sheetf==="clientId"){ setGoogleClientId(t.value); renderAll(); return; }
   if(d.f){
     var f=findWs(ui.selWs); if(!f) return;
     var w=f.w, k=d.f, v=t.value;
