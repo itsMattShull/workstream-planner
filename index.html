@@ -240,6 +240,8 @@ button{cursor:pointer}
 .modal .foot .r{display:flex;gap:8px}
 .cname{cursor:pointer}
 .cname:hover{text-decoration:underline}
+.rofs{border:0;margin:0;padding:0;min-inline-size:auto}
+.rofs:disabled{opacity:.55;pointer-events:none}
 
 .rec{max-width:820px;margin:40px auto;padding:0 20px}
 .rec textarea{width:100%;min-height:280px;background:var(--pan);border:1px solid var(--ln);color:var(--t1);border-radius:9px;padding:11px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px}
@@ -452,8 +454,14 @@ function writeMeta(m){ S.set(K.meta, JSON.stringify(m)); }
 function markGood(){ try{ S.set(K.good, JSON.stringify(st)); }catch(e){} }
 
 /* ---------------- mutation + undo ---------------- */
+function sheetReadOnly(){ return sheetPrefs().on; }
 function mutate(fn,opts){
   opts=opts||{};
+  if(sheetReadOnly() && !opts.allowReadOnly){
+    toast("This plan is read-only while connected to a Google Sheet. Unlink it in Admin to edit here.");
+    renderAll(opts);
+    return;
+  }
   undoRing.push(JSON.stringify(st)); if(undoRing.length>MAXU) undoRing.shift();
   redoRing.length=0;
   try{ fn(); }catch(e){ undoRing.pop(); toast("Change failed: "+e.message); return; }
@@ -553,6 +561,7 @@ function renderBanners(){
   var stale = !meta.lastExportAt || (Date.now()-meta.lastExportAt)>7*86400000;
   if(stale && !usedSeed && !sp.on) h+='<div class="banner att"><span>Your plan lives in this browser only. Export or save a copy so it survives a cleared cache or a new machine.</span><button data-act="exportJson">Export now</button></div>';
   if(sp.on && !gToken) h+='<div class="banner att"><span>Google Sheet mode is on. Sign in with Google to load your plan.</span><button data-act="sheetSignin">Sign in with Google</button></div>';
+  if(sp.on && gToken) h+='<div class="banner att"><span>This plan is read-only — loaded from a Google Sheet. Edit the Sheet directly, or unlink it to edit here again.</span><button data-act="sheetToggle">Unlink Google Sheet</button></div>';
   el("banners").innerHTML=h;
 }
 var usedSeed=false;
@@ -609,6 +618,7 @@ var TOUR_STEPS = [
 ];
 
 function startTourFn(){
+  if(sheetReadOnly()) return;
   S.del(K.tourDismissed);
   ui.tab=ui.year; ui.selWs=null; ui.tour={step:0};
   S.set(K.tourStep,"0");
@@ -668,6 +678,7 @@ function renderTour(){
 function nextCatColor(y){ return SWATCH[st.years[y].categories.length % SWATCH.length]; }
 
 function openAddCategoryModal(y){
+  if(sheetReadOnly()){ toast("This plan is read-only while connected to a Google Sheet. Unlink it in Admin to edit here."); return; }
   ui.selWs=null;
   ui.modal={type:"addCategory", y:y, name:"New category", color:nextCatColor(y), pmId:null, engPool:0};
   renderAll();
@@ -728,7 +739,9 @@ function renderModal(){
   } else if(m.type==="editCategory"){
     var c=(st.years[m.y]||{}).categories&&st.years[m.y].categories[m.ci];
     if(!c){ ui.modal=null; root.innerHTML=""; return; }
+    var ro=sheetReadOnly();
     h+='<h3>'+esc(c.name||"Category")+'</h3><div class="cs">'+esc(m.y)+' · '+c.workstreams.length+' workstream'+(c.workstreams.length===1?'':'s')+'</div>';
+    if(ro) h+='<div class="hint bad" style="margin-bottom:10px">Read-only — loaded from a Google Sheet.</div><fieldset class="rofs" disabled>';
     h+='<div class="fld"><label>Name</label><input type="text" data-cf="name" data-y="'+m.y+'" data-ci="'+m.ci+'" value="'+esc(c.name)+'"></div>';
     h+='<div class="fld"><label>Color</label><div class="sw">'+SWATCH.map(function(col){ return '<button data-ccol="'+col+'" data-y="'+m.y+'" data-ci="'+m.ci+'" style="background:'+col+'" class="'+(c.color===col?"on":"")+'"></button>'; }).join("")+'</div></div>';
     h+='<div class="fld"><label>Product manager</label><select data-cf="defaultPmId" data-y="'+m.y+'" data-ci="'+m.ci+'">'
@@ -745,8 +758,9 @@ function renderModal(){
         +'</div>';
     });
     h+='</div>';
-    h+='<div class="foot"><button class="ib del" data-delcat="'+c.id+'" data-y="'+m.y+'">Delete category</button>'
-      +'<div class="r"><button class="ib" data-modact="addWorkstreamFromModal">+ Add workstream to category</button><button class="ib" data-modact="cancel">Done</button></div></div>';
+    if(ro) h+='</fieldset>';
+    h+='<div class="foot">'+(ro?'<span></span>':'<button class="ib del" data-delcat="'+c.id+'" data-y="'+m.y+'">Delete category</button>')
+      +'<div class="r">'+(ro?'':'<button class="ib" data-modact="addWorkstreamFromModal">+ Add workstream to category</button>')+'<button class="ib" data-modact="cancel">Done</button></div></div>';
   }
   h+='</div></div>';
   root.innerHTML=h;
@@ -755,7 +769,7 @@ function renderModal(){
 function renderTabs(){
   var h="";
   st.yearOrder.forEach(function(y){ h+='<button data-tab="'+y+'"'+(ui.tab===y?' class="on"':'')+'>'+y+'</button>'; });
-  h+='<button class="tbtn" data-act="addYear" title="Add another year" style="margin:0 4px">+ Year</button>';
+  if(!sheetReadOnly()) h+='<button class="tbtn" data-act="addYear" title="Add another year" style="margin:0 4px">+ Year</button>';
   h+='<button data-tab="admin"'+(ui.tab==="admin"?' class="on"':'')+'>Admin</button>';
   el("tabs").innerHTML=h;
 }
@@ -827,11 +841,11 @@ function boardHTML(y){
       }
       list.forEach(function(w){ h+=wsRowHTML(y,c,w,ms,n,gcols,cells); });
     });
-    h+='<div class="brow addwsrow"><div class="gut"><button class="ib" data-addws="1" data-y="'+y+'" data-ci="'+ci+'">+ Add workstream to category</button></div><div class="cells" style="'+gcols+'">'+cells("cell")+'</div></div>';
+    if(!sheetReadOnly()) h+='<div class="brow addwsrow"><div class="gut"><button class="ib" data-addws="1" data-y="'+y+'" data-ci="'+ci+'">+ Add workstream to category</button></div><div class="cells" style="'+gcols+'">'+cells("cell")+'</div></div>';
     h+='</div>';
   });
 
-  h+='<div style="padding:12px 0 2px"><button class="ib" data-addcat="'+y+'">+ Add category</button></div>';
+  if(!sheetReadOnly()) h+='<div style="padding:12px 0 2px"><button class="ib" data-addcat="'+y+'">+ Add category</button></div>';
 
   /* rollup */
   h+='<div class="rollup">';
@@ -866,7 +880,7 @@ function boardHTML(y){
     +'<span><i class="lgd r"></i>at risk</span>'
     +'<span><i class="lgsw" style="background:var(--bad)"></i>over pool</span>'
     +'<span>dashed line on a month = that category’s engineering pool</span>'
-    +'<span>drag a bar to move it, drag its edge to resize, click to edit</span>'
+    +(sheetReadOnly()?'<span>read-only: click a category or workstream to view its details</span>':'<span>drag a bar to move it, drag its edge to resize, click to edit</span>')
     +'<span>hover or tab to a diamond to read its milestone</span>'
     +'</div>';
   return h;
@@ -917,6 +931,7 @@ function renderInspector(){
   el("inspT").textContent = c.name+" · "+y;
 
   var h="";
+  if(sheetReadOnly()) h+='<div class="hint bad" style="margin-bottom:10px">Read-only — loaded from a Google Sheet.</div><fieldset class="rofs" disabled>';
   h+='<div class="fld"><label>Workstream</label><input type="text" data-f="name" value="'+esc(w.name)+'"></div>';
 
   h+='<div class="fld"><label>Tags</label><div class="picks">';
@@ -1003,6 +1018,7 @@ function renderInspector(){
     h+='</div>';
   }
 
+  if(sheetReadOnly()) h+='</fieldset>';
   el("inspB").innerHTML=h;
 }
 function monthOpts(sel){
@@ -1040,7 +1056,7 @@ function adminHTML(){
   var h='<div class="acols"><div>';
 
   /* getting started */
-  h+='<div class="card"><h3>Getting started</h3><div class="cs">New here, or stuck partway through? Walk through creating a category, a workstream, and its details.</div>'
+  if(!sheetReadOnly()) h+='<div class="card"><h3>Getting started</h3><div class="cs">New here, or stuck partway through? Walk through creating a category, a workstream, and its details.</div>'
     +'<button class="ib" data-act="startTour">Start walkthrough</button></div>';
 
   /* google sheet */
@@ -1051,17 +1067,20 @@ function adminHTML(){
   h+='<div class="fld"><label>Sheet ID</label><input type="text" id="sheetIdInput" data-sheetf="id" placeholder="1AbCdEfGhIjKlmNoPQRstuVWXyz..." value="'+esc(sp.id)+'">'
     +'<div class="hint">From the Sheet\'s URL: docs.google.com/spreadsheets/d/<b>this part</b>/edit</div></div>';
   h+='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
-    +'<button class="ib" data-act="sheetToggle">'+(sp.on?"Using Google Sheet — turn off":"Use Google Sheet")+'</button>'
+    +'<button class="ib'+(sp.on?' del':'')+'" data-act="sheetToggle">'+(sp.on?"Unlink Google Sheet":"Use Google Sheet")+'</button>'
     +'<button class="ib" data-act="sheetSignin">'+(gToken?("Signed in"+(gEmail?(" as "+esc(gEmail)):"")+" — sign out"):"Sign in with Google")+'</button>'
     +'<button class="ib" data-act="sheetRefresh">Refresh from Sheet</button>'
     +'</div>';
+  if(sp.on) h+='<div class="hint" style="margin-top:8px">This plan is read-only while linked. Unlink to edit it here again — your Sheet is unaffected either way.</div>';
   if(!googleClientId())
     h+='<div class="hint bad" style="margin-top:8px">Google sign-in isn\'t configured yet — enter a Google Client ID above.</div>';
   if(lastSheetSync) h+='<div class="hint" style="margin-top:8px">Last loaded '+esc(lastSheetSync.toLocaleString())+'</div>';
   h+='</div>';
 
+  var ro=sheetReadOnly();
+
   /* people */
-  h+='<div class="card"><h3>People</h3><div class="cs">Leave a name blank for a role you have not hired yet. Renaming here updates every workstream.</div><div class="lst">';
+  h+='<div class="card"><h3>People</h3><div class="cs">Leave a name blank for a role you have not hired yet. Renaming here updates every workstream.</div>'+(ro?'<fieldset class="rofs" disabled>':'')+'<div class="lst">';
   st.people.forEach(function(p,i){
     h+='<div class="item"><input class="grow" type="text" data-pf="name" data-pi="'+i+'" value="'+esc(p.name)+'" placeholder="(to be hired)">';
     ["pm","eng","design"].forEach(function(r){
@@ -1069,19 +1088,19 @@ function adminHTML(){
     });
     h+='<button class="ib del" data-delperson="'+p.id+'">Remove</button></div>';
   });
-  h+='</div><div style="margin-top:9px"><button class="ib" data-act="addPerson">+ Add person</button></div></div>';
+  h+='</div><div style="margin-top:9px"><button class="ib" data-act="addPerson">+ Add person</button></div>'+(ro?'</fieldset>':'')+'</div>';
 
   /* tags */
-  h+='<div class="card"><h3>Tags</h3><div class="cs">Shown as a small label on every workstream row.</div><div class="lst">';
+  h+='<div class="card"><h3>Tags</h3><div class="cs">Shown as a small label on every workstream row.</div>'+(ro?'<fieldset class="rofs" disabled>':'')+'<div class="lst">';
   st.tags.forEach(function(t,i){
     h+='<div class="item"><input class="grow" type="text" data-tf="label" data-ti="'+i+'" value="'+esc(t.label)+'"><div class="sw">';
     SWATCH.forEach(function(col){ h+='<button data-tcol="'+col+'" data-ti="'+i+'" style="background:'+col+'" class="'+(t.color===col?"on":"")+'"></button>'; });
     h+='</div><button class="ib del" data-deltag="'+t.id+'">Remove</button></div>';
   });
-  h+='</div><div style="margin-top:9px"><button class="ib" data-act="addTag">+ Add tag</button></div></div>';
+  h+='</div><div style="margin-top:9px"><button class="ib" data-act="addTag">+ Add tag</button></div>'+(ro?'</fieldset>':'')+'</div>';
 
   /* years */
-  h+='<div class="card"><h3>Years and capacity</h3><div class="cs">The visible range controls how many month columns each board shows.</div><div class="lst">';
+  h+='<div class="card"><h3>Years and capacity</h3><div class="cs">The visible range controls how many month columns each board shows.</div>'+(ro?'<fieldset class="rofs" disabled>':'')+'<div class="lst">';
   st.yearOrder.forEach(function(y){
     var Yr=st.years[y];
     h+='<div class="item" style="align-items:flex-start"><div class="grow"><b>'+esc(y)+'</b></div>'
@@ -1098,14 +1117,14 @@ function adminHTML(){
       if(y!==y2) h+='<button class="ib" data-copyyear="'+y+'>'+y2+'">Copy '+y+' structure to '+y2+'</button>';
     });
   });
-  h+='</div></div>';
+  h+='</div>'+(ro?'</fieldset>':'')+'</div>';
 
   h+='</div><div>';
 
   /* categories per year */
   st.yearOrder.forEach(function(y){
     var Yr=st.years[y];
-    h+='<div class="card"><h3>'+esc(y)+' categories</h3><div class="cs">The engineering pool is what over-allocation is measured against.</div><div class="lst">';
+    h+='<div class="card"><h3>'+esc(y)+' categories</h3><div class="cs">The engineering pool is what over-allocation is measured against.</div>'+(ro?'<fieldset class="rofs" disabled>':'')+'<div class="lst">';
     Yr.categories.forEach(function(c,ci){
       h+='<div class="item" style="align-items:flex-start;flex-direction:column;gap:7px">';
       h+='<div style="display:flex;gap:8px;align-items:center;width:100%;flex-wrap:wrap">'
@@ -1129,11 +1148,11 @@ function adminHTML(){
       h+='<button class="ib" data-addws="1" data-y="'+y+'" data-ci="'+ci+'">+ Add workstream to category</button>';
       h+='</div></div>';
     });
-    h+='</div><div style="margin-top:9px"><button class="ib" data-addcat="'+y+'">+ Add category</button></div></div>';
+    h+='</div><div style="margin-top:9px"><button class="ib" data-addcat="'+y+'">+ Add category</button></div>'+(ro?'</fieldset>':'')+'</div>';
   });
 
   /* quick add */
-  h+='<div class="card"><h3>Quick add workstreams</h3><div class="cs">One per line. Fastest way to fill a year.</div>'
+  if(!ro) h+='<div class="card"><h3>Quick add workstreams</h3><div class="cs">One per line. Fastest way to fill a year.</div>'
     +'<div class="fld"><textarea id="qadd" spellcheck="false" placeholder="Medicaid &gt; Missouri state expansion | Feb-Dec | eng 2 | design 1 | pm Matt | Growth"></textarea>'
     +'<div class="hint">Format: <b>Category &gt; Name | StartMon-EndMon | eng N | design N | pm Name | Tag, Tag</b>. '
     +'Only the category, name and months are required. An unknown category is created.</div></div>'
@@ -1182,16 +1201,17 @@ function adminHTML(){
     +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
     +'<button class="ib" data-act="saveHtml">Save as HTML (recommended)</button>'
     +'<button class="ib" data-act="exportJson">Export JSON</button>'
-    +'<button class="ib" data-act="importJson">Import JSON</button>'
+    +'<button class="ib"'+(ro?' disabled title="Unlink the Google Sheet first"':'')+' data-act="importJson">Import JSON</button>'
     +'<button class="ib" data-act="copyJson">Copy JSON</button>'
     +'</div>'
     +'<input type="file" id="fileIn" accept=".json,application/json" style="display:none">'
     +'<div class="cs" style="margin-top:11px">Save as HTML writes a fresh copy of this page with your plan baked in. That file opens with your data on any machine and in any browser.</div>'
     +'<div class="sec">Danger zone</div>'
+    +(ro?'<fieldset class="rofs" disabled>':'')
     +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
     +'<button class="ib del" data-act="restoreSnap">Restore an earlier autosave</button>'
     +'<button class="ib del" data-act="reset">Reset to the starter plan</button>'
-    +'</div></div>';
+    +'</div>'+(ro?'</fieldset>':'')+'</div>';
 
   h+='<div class="card"><h3>About</h3><div class="cs">Light mode by Shane Clifford.</div></div>';
 
@@ -1279,6 +1299,7 @@ function parseQuick(txt,y){
 function sheetPrefs(){ return {on: S.get(K.sheetOn)==="1", id: S.get(K.sheetId)||""}; }
 function setSheetPrefs(on,id){ S.set(K.sheetOn, on?"1":"0"); S.set(K.sheetId, id||""); }
 
+var gPendingExplicit=false;
 function ensureTokenClient(){
   var cid=googleClientId();
   if(!cid) return null;
@@ -1288,11 +1309,15 @@ function ensureTokenClient(){
     client_id: cid,
     scope: SHEETS_SCOPE,
     callback: function(resp){
+      var wasExplicit=gPendingExplicit; gPendingExplicit=false;
       if(resp && resp.access_token){
         gToken=resp.access_token; gTokenExp=Date.now()+((resp.expires_in||3600)*1000)-30000;
         fetchUserEmail().then(function(){ renderAll(); loadFromSheet(); });
+      } else if(wasExplicit){
+        /* silent attempt found no existing session/consent — ask for it explicitly */
+        gClient.requestAccessToken({prompt:"consent"});
       } else {
-        toast("Google sign-in failed or was cancelled");
+        renderAll(); /* background silent attempt failed quietly; the sign-in banner covers it */
       }
     }
   });
@@ -1305,13 +1330,26 @@ function fetchUserEmail(){
     .then(function(j){ gEmail = (j&&j.email)||null; })
     .catch(function(){ gEmail=null; });
 }
+/* attempt a silent (no visible UI) token refresh — used on boot and in the background */
+function trySilentSignIn(){
+  var tc=ensureTokenClient();
+  if(!tc) return;
+  gPendingExplicit=false;
+  tc.requestAccessToken({prompt:""});
+}
+function trySilentSignInWhenReady(retriesLeft){
+  if(window.google && google.accounts && google.accounts.oauth2){ trySilentSignIn(); return; }
+  if(retriesLeft<=0) return;
+  setTimeout(function(){ trySilentSignInWhenReady(retriesLeft-1); }, 300);
+}
 function googleSignIn(){
   if(!googleClientId()){
     toast("Enter a Google Client ID first — see the Google Sheet card in Admin"); return;
   }
   var tc=ensureTokenClient();
   if(!tc){ toast("Google sign-in library hasn't loaded yet. Check your connection and try again."); return; }
-  tc.requestAccessToken({prompt: gToken? "" : "consent"});
+  gPendingExplicit=true;
+  tc.requestAccessToken({prompt:""});
 }
 function googleSignOut(){
   if(gToken && window.google && google.accounts) google.accounts.oauth2.revoke(gToken, function(){});
@@ -1426,9 +1464,8 @@ function loadFromSheet(){
   if(!prefs.id){ toast("Enter a Google Sheet ID first"); return; }
   if(!gToken || Date.now()>gTokenExp){
     if(!googleClientId()){ toast("Enter a Google Client ID first — see the Google Sheet card in Admin"); return; }
-    var tc=ensureTokenClient();
-    if(!tc){ toast("Google sign-in library hasn't loaded yet"); return; }
-    tc.requestAccessToken({prompt:""});
+    if(!ensureTokenClient()){ toast("Google sign-in library hasn't loaded yet"); return; }
+    trySilentSignIn();
     return; /* callback re-invokes loadFromSheet() once a token is obtained */
   }
   if(sheetLoadInFlight) return;
@@ -1446,7 +1483,7 @@ function loadFromSheet(){
     var tabs={};
     (data.valueRanges||[]).forEach(function(vr,i){ tabs[SHEET_TABS[i]]=vr.values||[]; });
     var built=buildStateFromSheetTabs(tabs);
-    mutate(function(){ st=built; });
+    mutate(function(){ st=built; }, {allowReadOnly:true});
     lastSheetSync=new Date();
     toast("Loaded from Google Sheet"+(gEmail?(" as "+gEmail):""));
   }).catch(function(e){
@@ -1651,7 +1688,7 @@ document.addEventListener("click", function(ev){
       } else {
         setSheetPrefs(false, sp0.id);
         renderAll();
-        toast("Google Sheet mode off. Your local plan is unchanged.");
+        toast("Unlinked. This plan is editable here again — the Sheet is unaffected.");
       }
       break;
     case "sheetSignin": if(gToken) googleSignOut(); else googleSignIn(); break;
@@ -1799,7 +1836,7 @@ document.addEventListener("input", function(ev){
     ev.preventDefault();
   });
   document.addEventListener("pointermove", function(ev){
-    if(!drag) return;
+    if(!drag || sheetReadOnly()) return;
     var dx=ev.clientX-drag.x0, step=Math.round(dx/drag.cw);
     if(Math.abs(dx)>3) drag.moved=true;
     var Yr=st.years[drag.f.y], w=drag.f.w;
@@ -1825,7 +1862,7 @@ document.addEventListener("input", function(ev){
     if(!drag) return;
     var d=drag; drag=null;
     d.bar.classList.remove("drag");
-    if(!d.moved || d.ns==null || (d.ns===d.s0 && d.ne===d.e0)){
+    if(sheetReadOnly() || !d.moved || d.ns==null || (d.ns===d.s0 && d.ne===d.e0)){
       ui.selWs=d.f.w.id; renderAll(); return;
     }
     var shift = d.mode==="M" ? (d.ns-d.s0) : 0;
@@ -1899,7 +1936,9 @@ window.addEventListener("resize", function(){ if(ui.tour) renderTour(); });
     }
     ui.year=st.yearOrder[0]; ui.tab=ui.year;
     var savedStep=S.get(K.tourStep);
-    if(savedStep!==null){
+    if(sheetReadOnly()){
+      /* editing is disabled while Sheet-connected; nothing to walk through */
+    } else if(savedStep!==null){
       ui.tour={step:clamp(toInt(savedStep,0),0,TOUR_STEPS.length-1)};
     } else if(!S.get(K.tourDismissed) && totalCategoryCount()===0){
       ui.tour={step:0};
@@ -1909,6 +1948,7 @@ window.addEventListener("resize", function(){ if(ui.tour) renderTour(); });
     lastSaved=raw?new Date():null;
     renderStatus();
     markGood();
+    if(sheetReadOnly() && sheetPrefs().id) trySilentSignInWhenReady(15);
   }catch(e){
     recovery(e.message||"The saved data could not be read.", raw||"");
   }
