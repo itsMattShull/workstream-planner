@@ -553,6 +553,7 @@ function syncScrollerHeaders(){
 function renderTabs(){
   var h="";
   st.yearOrder.forEach(function(y){ h+='<button data-tab="'+y+'"'+(ui.tab===y?' class="on"':'')+'>'+y+'</button>'; });
+  h+='<button class="tbtn" data-act="addYear" title="Add another year" style="margin:0 4px">+ Year</button>';
   h+='<button data-tab="admin"'+(ui.tab==="admin"?' class="on"':'')+'>Admin</button>';
   el("tabs").innerHTML=h;
 }
@@ -625,6 +626,8 @@ function boardHTML(y){
     h+='<div class="brow addwsrow"><div class="gut"><button class="ib" data-addws="1" data-y="'+y+'" data-ci="'+ci+'">+ workstream</button></div><div class="cells" style="'+gcols+'">'+cells("cell")+'</div></div>';
     h+='</div>';
   });
+
+  h+='<div style="padding:12px 0 2px"><button class="ib" data-addcat="'+y+'">+ Add category</button></div>';
 
   /* rollup */
   h+='<div class="rollup">';
@@ -1352,7 +1355,13 @@ document.addEventListener("click", function(ev){
   }
   if(d.addteam){ mutate(function(){ var c=st.years[d.y].categories[toInt(d.ci,0)]; c.teams.push({id:uid("tm"),name:"Team "+(c.teams.length+1),engPool:0}); }); return; }
   if(d.addws){ var nw=null; mutate(function(){ nw=addWs(d.y,toInt(d.ci,0)); }); if(nw){ ui.selWs=nw.id; ui.tab=d.y; ui.year=d.y; renderAll(); } return; }
-  if(d.addcat){ mutate(function(){ var Yr=st.years[d.addcat]; Yr.categories.push({id:uid("c"),name:"New category",color:SWATCH[Yr.categories.length%SWATCH.length],defaultPmId:null,designPool:0,teams:[{id:uid("tm"),name:"Team",engPool:0}],workstreams:[]}); }); return; }
+  if(d.addcat){
+    var catName=prompt("Category name","New category");
+    if(catName===null) return;
+    catName=catName.trim()||"New category";
+    mutate(function(){ var Yr=st.years[d.addcat]; Yr.categories.push({id:uid("c"),name:catName,color:SWATCH[Yr.categories.length%SWATCH.length],defaultPmId:null,designPool:0,teams:[{id:uid("tm"),name:catName,engPool:0}],workstreams:[]}); });
+    return;
+  }
   if(d.cmove){
     mutate(function(){
       var arr=st.years[d.y].categories, i=toInt(d.ci,0), j=i+toInt(d.cmove,0);
@@ -1423,6 +1432,7 @@ document.addEventListener("click", function(ev){
         st.years[yr]={monthStart:0,monthEnd:11,availableEng:0,availableDesign:0,categories:[]};
         st.yearOrder.push(yr); st.yearOrder.sort();
       });
+      ui.tab=yr; ui.year=yr; renderAll();
       break;
     case "quickAdd":
       var box=el("qadd"), yy=el("qaddYear").value, made=0;
