@@ -290,6 +290,7 @@ button{cursor:pointer}
   "people": [],
   "tags": [],
   "yearOrder": ["2026"],
+  "defaultYear": "2026",
   "years": {
     "2026": { "monthStart": 0, "monthEnd": 11, "availableEng": 0, "availableDesign": 0, "categories": [] }
   }
@@ -372,6 +373,7 @@ function repair(s){
   s.people = s.people||[]; s.tags = s.tags||[]; s.years = s.years||{};
   s.yearOrder = (s.yearOrder||Object.keys(s.years)).filter(function(y){ return s.years[y]; });
   Object.keys(s.years).forEach(function(y){ if(s.yearOrder.indexOf(y)<0) s.yearOrder.push(y); });
+  if(!s.defaultYear || !s.years[s.defaultYear]) s.defaultYear=s.yearOrder[0]||null;
   var pids={}, tids={};
   s.people.forEach(function(p){ p.id=p.id||uid("p"); p.roles=(p.roles&&p.roles.length)?p.roles:["pm"]; p.archived=!!p.archived; pids[p.id]=1; });
   s.tags.forEach(function(t){ t.id=t.id||uid("t"); t.color=t.color||SWATCH[0]; tids[t.id]=1; });
@@ -1100,10 +1102,11 @@ function adminHTML(){
   h+='</div><div style="margin-top:9px"><button class="ib" data-act="addTag">+ Add tag</button></div>'+(ro?'</fieldset>':'')+'</div>';
 
   /* years */
-  h+='<div class="card"><h3>Years and capacity</h3><div class="cs">The visible range controls how many month columns each board shows.</div>'+(ro?'<fieldset class="rofs" disabled>':'')+'<div class="lst">';
+  h+='<div class="card"><h3>Years and capacity</h3><div class="cs">The visible range controls how many month columns each board shows. The year marked "default on load" is the one shown when the page opens.</div>'+(ro?'<fieldset class="rofs" disabled>':'')+'<div class="lst">';
   st.yearOrder.forEach(function(y){
     var Yr=st.years[y];
     h+='<div class="item" style="align-items:flex-start"><div class="grow"><b>'+esc(y)+'</b></div>'
+      +'<label class="cs" style="margin:0;display:flex;align-items:center;gap:4px"><input type="radio" name="defaultYear" data-defyear="'+y+'"'+(st.defaultYear===y?' checked':'')+'>default on load</label>'
       +'<label class="cs" style="margin:0">from</label><select data-yf="monthStart" data-y="'+y+'">'+monthOpts(Yr.monthStart)+'</select>'
       +'<label class="cs" style="margin:0">to</label><select data-yf="monthEnd" data-y="'+y+'">'+monthOpts(Yr.monthEnd)+'</select>'
       +'<label class="cs" style="margin:0">eng avail</label><input type="number" step="0.01" min="0" data-yf="availableEng" data-y="'+y+'" value="'+toNum(Yr.availableEng,0)+'">'
@@ -1299,7 +1302,7 @@ function parseQuick(txt,y){
 function sheetPrefs(){ return {on: S.get(K.sheetOn)==="1", id: S.get(K.sheetId)||""}; }
 function setSheetPrefs(on,id){ S.set(K.sheetOn, on?"1":"0"); S.set(K.sheetId, id||""); }
 
-var gPendingExplicit=false;
+var gPendingExplicit=false, defaultYearApplied=false;
 function ensureTokenClient(){
   var cid=googleClientId();
   if(!cid) return null;
@@ -1415,6 +1418,7 @@ function buildStateFromSheetTabs(tabs){
     s.years[y]={monthStart:sheetMonIdx(r["Month Start"]), monthEnd:sheetMonIdx(r["Month End"]),
       availableEng:toNum(r["Eng Available"],0), availableDesign:toNum(r["Design Available"],0), categories:[]};
     s.yearOrder.push(y);
+    if(!s.defaultYear && truthy(r["Default Year"])) s.defaultYear=y;
   });
 
   var catIndex={};
@@ -1484,6 +1488,10 @@ function loadFromSheet(){
     (data.valueRanges||[]).forEach(function(vr,i){ tabs[SHEET_TABS[i]]=vr.values||[]; });
     var built=buildStateFromSheetTabs(tabs);
     mutate(function(){ st=built; }, {allowReadOnly:true});
+    if(!defaultYearApplied || st.yearOrder.indexOf(ui.year)<0){
+      ui.year=st.defaultYear||st.yearOrder[0]; ui.tab=ui.year; renderAll();
+    }
+    defaultYearApplied=true;
     lastSheetSync=new Date();
     toast("Loaded from Google Sheet"+(gEmail?(" as "+gEmail):""));
   }).catch(function(e){
@@ -1798,6 +1806,7 @@ document.addEventListener("change", function(ev){
   }
   if(d.pf){ mutate(function(){ st.people[toInt(d.pi,0)][d.pf]=t.value; }); return; }
   if(d.tf){ mutate(function(){ st.tags[toInt(d.ti,0)][d.tf]=t.value; }); return; }
+  if(d.defyear){ mutate(function(){ st.defaultYear=d.defyear; }); return; }
   if(d.yf){
     mutate(function(){
       var Yr=st.years[d.y];
@@ -1934,7 +1943,7 @@ window.addEventListener("resize", function(){ if(ui.tour) renderTour(); });
       else { st=migrate(seed()); usedSeed=true; }
       repair(st);
     }
-    ui.year=st.yearOrder[0]; ui.tab=ui.year;
+    ui.year=st.defaultYear||st.yearOrder[0]; ui.tab=ui.year;
     var savedStep=S.get(K.tourStep);
     if(sheetReadOnly()){
       /* editing is disabled while Sheet-connected; nothing to walk through */

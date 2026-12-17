@@ -31,4 +31,6 @@ Use `workstream-planner-template.xlsx` as a starting point:
 4. Copy the Sheet ID from its URL (`docs.google.com/spreadsheets/d/THIS-PART/edit`).
 5. In the app's **Admin** tab, enter your Client ID (step 2 above), paste the Sheet ID under "Google Sheet", click **Sign in with Google**, then **Use Google Sheet**.
 
+In the Years tab, put TRUE in the **Default Year** column on the year the planner should open to on page load. In the app's Admin tab (Years and capacity), the same setting is the "default on load" radio button.
+
 Google Sheet mode is read-only: edits made in the app are never written back to the Sheet.
